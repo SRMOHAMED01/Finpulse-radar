@@ -1,33 +1,27 @@
-# ============================================================
-# Lecteur de la dead-letter queue
-# ============================================================
-#
-# OBJECTIF
-# Voir et diagnostiquer les messages qui ont echoue, sans bloquer le reste.
-#
-# CE QUE TU DOIS FAIRE
-# 1. Cree un `Consumer` sur `processing.dlq` avec un `group.id` dedie.
-# 2. Affiche pour chaque message : topic d'origine, raison, extrait du payload.
-# 3. Ajoute un compteur d'erreurs par raison.
-# 4. Bonus : ecris un script de rejeu qui renvoie les messages corriges.
-#
-# VALIDATION (c'est fini quand...)
-# Un message invalide envoye par le producer apparait ici avec sa raison.
-# ============================================================
-
 from confluent_kafka import Consumer
 
 
-def main():
-    consumer = Consumer({
-        "bootstrap.servers": "localhost:9092",
-        "group.id": "dlq-inspector",
+def run(bootstrap="localhost:9092", topic="processing.dlq"):
+    c = Consumer({
+        "bootstrap.servers": bootstrap,
+        "group.id": "dlq-viewer",
         "auto.offset.reset": "earliest",
     })
-    consumer.subscribe(["processing.dlq"])
-    # TODO : boucle poll(1.0), afficher, gerer KafkaError
-    raise NotImplementedError
+    c.subscribe([topic])
+    try:
+        while True:
+            msg = c.poll(1.0)
+            if msg is None:
+                continue
+            if msg.error():
+                print("error:", msg.error())
+                continue
+            print(msg.value().decode("utf-8"))
+    except KeyboardInterrupt:
+        pass
+    finally:
+        c.close()
 
 
 if __name__ == "__main__":
-    main()
+    run()

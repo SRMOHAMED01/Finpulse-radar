@@ -1,26 +1,5 @@
-# ============================================================
-# Producer Kafka avec validation de schema
-# ============================================================
-#
-# OBJECTIF
-# Publier un evenement valide dans le bon topic, avec la bonne cle.
-#
-# CE QUE TU DOIS FAIRE
-# 1. Cree un `Producer` avec `enable.idempotence=True` et `acks=all`.
-# 2. Avant d'envoyer, valide le message avec le JSON Schema du topic.
-# 3. Choisis la cle : ticker pour market.raw, source ou event_id pour news.raw.
-# 4. Ajoute un `delivery callback` qui logue succes et echecs.
-# 5. Si le message est invalide : envoie-le dans `processing.dlq` avec `error_reason`.
-# 6. Appelle `flush()` a la fin.
-#
-# VALIDATION (c'est fini quand...)
-# Un message valide arrive dans `news.raw`, un message invalide arrive dans `processing.dlq` avec la raison.
-#
-# INDICES
-# - Un message DLQ garde l'original + topic d'origine + raison + horodatage.
-# ============================================================
-
 import json
+from datetime import datetime, timezone
 from confluent_kafka import Producer
 from jsonschema import validate, ValidationError
 
@@ -33,15 +12,29 @@ class EventProducer:
             "acks": "all",
         })
 
-    def send(self, topic: str, key: str, payload: dict, schema: dict):
-        # TODO 1 : valider avec jsonschema.validate
-        # TODO 2 : en cas d'erreur -> send_to_dlq
-        # TODO 3 : producer.produce(topic, key=key, value=json.dumps(payload), on_delivery=...)
-        raise NotImplementedError
+    def _delivery(self, err, msg):
+        if err:
+            print(f"delivery failed: {err}")
+        else:
+            print(f"delivered to {msg.topic()} [{msg.partition()}]")
 
-    def send_to_dlq(self, original_topic: str, payload: dict, reason: str):
-        # TODO
-        raise NotImplementedError
+    def send(self, topic, key, payload, schema):
+        try:
+            validate(instance=payload, schema=schema)
+        except ValidationError as e:
+            self.send_to_dlq(topic, payload, str(e.message))
+            return False
+        self.producer.produce(topic, key=key, value=json.dumps(payload), on_delivery=self._delivery)
+        return True
+
+    def send_to_dlq(self, original_topic, payload, reason):
+        dlq_msg = {
+            "original_topic": original_topic,
+            "payload": payload,
+            "error_reason": reason,
+            "failed_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        }
+        self.producer.produce("processing.dlq", key=None, value=json.dumps(dlq_msg), on_delivery=self._delivery)
 
     def close(self):
         self.producer.flush()
