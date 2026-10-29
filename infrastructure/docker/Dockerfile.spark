@@ -1,0 +1,21 @@
+# ============================================================
+# Image Docker des jobs Spark
+# ============================================================
+#
+# OBJECTIF
+# Lancer les jobs PySpark dans un conteneur reproductible.
+#
+# CE QUE TU DOIS FAIRE
+# 1. Base avec Java + Python.
+# 2. Installe pyspark et delta-spark aux versions compatibles.
+# 3. Copie `processing/`.
+# 4. Definis le point d'entree selon le job a lancer.
+#
+# VALIDATION (c'est fini quand...)
+# Un job bronze se lance dans le conteneur.
+# ============================================================
+
+FROM python:3.11-slim
+WORKDIR /app
+# TODO
+CMD ["echo", "TODO"]

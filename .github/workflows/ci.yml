@@ -1,0 +1,33 @@
+# ============================================================
+# CI GitHub Actions
+# ============================================================
+#
+# OBJECTIF
+# Lancer lint + tests a chaque push pour garder le repo propre.
+#
+# CE QUE TU DOIS FAIRE
+# 1. Garde d'abord seulement : checkout, installer Python, `pip install`, `ruff`, `pytest tests/unit`.
+# 2. Ajoute le build Docker des images (semaine 7).
+# 3. Ajoute les secrets dans Settings > Secrets (jamais dans le fichier).
+# 4. Ajoute un badge de statut dans le README.
+#
+# VALIDATION (c'est fini quand...)
+# Un push declenche le workflow et il est vert.
+# ============================================================
+
+name: ci
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - run: ruff check .
+      - run: pytest tests/unit -q

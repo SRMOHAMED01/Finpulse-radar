@@ -1,0 +1,30 @@
+# ============================================================
+# Fichiers a ne JAMAIS committer
+# ============================================================
+#
+# OBJECTIF
+# Eviter de pousser des secrets, des donnees lourdes ou des caches.
+#
+# CE QUE TU DOIS FAIRE
+# 1. Verifie que `.env` est ignore (secrets).
+# 2. Ajoute les dossiers de donnees locales du lakehouse.
+# 3. Ajoute tout nouveau dossier genere (checkpoints Spark, logs Airflow).
+#
+# VALIDATION (c'est fini quand...)
+# `git status` ne montre jamais `.env`, `__pycache__` ni de gros fichiers de donnees.
+# ============================================================
+
+.env
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.idea/
+.vscode/
+data/
+lakehouse/**/_delta_log/
+lakehouse/**/*.parquet
+checkpoints/
+airflow/logs/
+*.log
+node_modules/

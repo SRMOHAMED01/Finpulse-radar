@@ -1,0 +1,24 @@
+# ============================================================
+# Config Prometheus (monitoring local)
+# ============================================================
+#
+# OBJECTIF
+# Mesurer debit, latence et erreurs de tes services.
+#
+# CE QUE TU DOIS FAIRE
+# 1. Ajoute une cible par service qui expose `/metrics`.
+# 2. Expose dans ton API des compteurs : requetes, erreurs, latence.
+# 3. Ajoute un dashboard Grafana (optionnel).
+# 4. Definis 2-3 alertes simples (service down, DLQ qui grossit).
+#
+# VALIDATION (c'est fini quand...)
+# Prometheus affiche tes cibles en etat UP.
+# ============================================================
+
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: api
+    static_configs:
+      - targets: ["api:8000"]   # TODO : l'API doit exposer /metrics

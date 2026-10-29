@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "news.raw",
+  "description": "TODO Mohamed : complete avec les champs que ton spider produit vraiment. Garde docs/data_contracts.md synchronise.",
+  "type": "object",
+  "required": ["event_id", "source", "url", "title", "published_at", "collected_at", "content_hash"],
+  "properties": {
+    "event_id": {"type": "string", "description": "sha256 de l'URL normalisee"},
+    "source": {"type": "string"},
+    "url": {"type": "string"},
+    "title": {"type": "string", "minLength": 1},
+    "body": {"type": ["string", "null"]},
+    "language": {"type": ["string", "null"]},
+    "published_at": {"type": "string", "description": "UTC ISO 8601"},
+    "collected_at": {"type": "string", "description": "UTC ISO 8601"},
+    "content_hash": {"type": "string"}
+  },
+  "additionalProperties": true
+}

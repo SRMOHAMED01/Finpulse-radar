@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "market.raw",
+  "description": "TODO Mohamed : ajoute les regles (high >= low se verifie en code, pas ici).",
+  "type": "object",
+  "required": ["ticker", "ts", "open", "high", "low", "close", "volume", "source"],
+  "properties": {
+    "ticker": {"type": "string"},
+    "ts": {"type": "string", "description": "UTC ISO 8601, debut de la bougie"},
+    "open": {"type": "number", "exclusiveMinimum": 0},
+    "high": {"type": "number", "exclusiveMinimum": 0},
+    "low": {"type": "number", "exclusiveMinimum": 0},
+    "close": {"type": "number", "exclusiveMinimum": 0},
+    "volume": {"type": "number", "minimum": 0},
+    "currency": {"type": ["string", "null"]},
+    "source": {"type": "string"}
+  },
+  "additionalProperties": true
+}
