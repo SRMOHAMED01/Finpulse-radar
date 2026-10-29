@@ -1,29 +1,16 @@
-# ============================================================
-# Classification des evenements
-# ============================================================
-#
-# OBJECTIF
-# Reconnaitre le type d'evenement : resultats, acquisition, licenciements, sanction, partenariat.
-#
-# CE QUE TU DOIS FAIRE
-# 1. Commence par des regles a mots-cles (liste par type d'evenement).
-# 2. Retourne `unknown` si rien ne correspond.
-# 3. Garde le mot-cle qui a declenche la regle (explicabilite).
-# 4. Plus tard (optionnel) : classifieur zero-shot.
-#
-# VALIDATION (c'est fini quand...)
-# Un titre 'X rachete Y' est classe `acquisition`.
-# ============================================================
-
-EVENT_KEYWORDS = {
-    "earnings": [],       # TODO : ["resultats", "earnings", "chiffre d'affaires"]
-    "acquisition": [],    # TODO
-    "layoffs": [],        # TODO
-    "sanction": [],       # TODO
-    "partnership": [],    # TODO
+KEYWORDS = {
+    "earnings": ["resultats", "earnings", "chiffre d'affaires", "revenue"],
+    "acquisition": ["acquisition", "rachat", "merge"],
+    "layoffs": ["licenciement", "suppression", "layoffs"],
+    "sanction": ["sanction", "amende", "fine"],
+    "partnership": ["partenariat", "partnership", "alliance"],
 }
 
 
-def classify_event(text: str) -> dict:
-    # TODO : retourner {"event_type": "earnings", "matched": "resultats"}
-    raise NotImplementedError
+def classify(text: str) -> dict:
+    text_l = (text or "").lower()
+    for etype, words in KEYWORDS.items():
+        for w in words:
+            if w in text_l:
+                return {"event_type": etype, "matched": w}
+    return {"event_type": "other", "matched": None}

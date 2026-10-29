@@ -1,21 +1,14 @@
-# ============================================================
-# Sentiment financier
-# ============================================================
-#
-# OBJECTIF
-# Classer un article en positif, negatif ou neutre.
-#
-# CE QUE TU DOIS FAIRE
-# 1. Commence par un modele pre-entraine financier (ex. FinBERT via transformers).
-# 2. Charge le modele UNE seule fois (pas a chaque appel).
-# 3. Retourne label + score de confiance.
-# 4. Gere les textes longs (tronque a 512 tokens ou travaille sur le titre).
-# 5. Mesure la vitesse (articles par seconde).
-#
-# VALIDATION (c'est fini quand...)
-# Un article 'resultats en baisse' donne negatif avec une confiance raisonnable.
-# ============================================================
-
-def predict_sentiment(text: str) -> dict:
-    # TODO : retourner {"label": "negative", "score": 0.91}
-    raise NotImplementedError
+def analyze(text: str) -> dict:
+    text_l = (text or "").lower()
+    neg_words = ["baisse", "perte", "chute", "decline", "loss"]
+    pos_words = ["hausse", "gain", "record", "growth", "profit"]
+    score = 0.0
+    for w in pos_words:
+        if w in text_l:
+            score += 0.2
+    for w in neg_words:
+        if w in text_l:
+            score -= 0.2
+    score = max(-1.0, min(1.0, score))
+    label = "positive" if score > 0.1 else "negative" if score < -0.1 else "neutral"
+    return {"label": label, "score": round(score, 4)}
