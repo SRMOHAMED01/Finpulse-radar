@@ -14,7 +14,7 @@
 # `make up` lance l'infra, `make test` lance les tests.
 # ============================================================
 
-.PHONY: up down logs topics test lint crawl
+.PHONY: up down logs topics test lint crawl market demo pipeline api
 
 up:
 	docker compose up -d
@@ -35,4 +35,18 @@ lint:
 	ruff check .
 
 crawl:
-	cd ingestion/news_crawler && scrapy crawl news
+	@test -n "$(START_URL)" || (echo "Set START_URL to a permitted news listing URL" && exit 1)
+	cd ingestion/news_crawler && PYTHONPATH=../.. scrapy crawl news -a start_url="$(START_URL)"
+
+market:
+	python -m ingestion.market_collectors.prices_collector --tickers AAPL MSFT
+
+demo:
+	python scripts/generate_demo_data.py
+	python -m processing.local_pipeline
+
+pipeline:
+	python -m processing.local_pipeline
+
+api:
+	uvicorn apps.api.main:app --reload

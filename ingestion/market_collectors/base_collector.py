@@ -22,7 +22,14 @@ class BaseCollector(ABC):
         }
 
     def validate(self, row):
-        assert row["high"] >= row["low"]
-        assert row["open"] > 0 and row["high"] > 0 and row["low"] > 0 and row["close"] > 0
-        assert row["volume"] >= 0
+        required = ("ticker", "ts", "open", "high", "low", "close", "volume", "source")
+        missing = [field for field in required if row.get(field) is None]
+        if missing:
+            raise ValueError(f"Missing market fields: {missing}")
+        if row["high"] < row["low"]:
+            raise ValueError("high must be greater than or equal to low")
+        if any(float(row[field]) <= 0 for field in ("open", "high", "low", "close")):
+            raise ValueError("OHLC prices must be positive")
+        if float(row["volume"]) < 0:
+            raise ValueError("volume must not be negative")
         return True

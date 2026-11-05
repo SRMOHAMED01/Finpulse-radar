@@ -1,0 +1,44 @@
+import json
+
+from fastapi.testclient import TestClient
+
+from apps.api import repository
+from apps.api.main import app
+
+
+def _write_jsonl(path, rows):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+
+
+def test_serving_endpoints_read_pipeline_tables(tmp_path, monkeypatch):
+    monkeypatch.setattr(repository, "lakehouse_root", lambda: tmp_path)
+    article = {
+        "event_id": "event-1",
+        "title": "Apple reports record profit",
+        "body": "Quarterly earnings grew.",
+        "url": "https://example.test/article",
+        "published_at": "2026-10-29T14:00:00Z",
+        "entities": [{"ticker": "AAPL"}],
+        "sentiment": {"label": "positive", "score": 0.4},
+    }
+    correlation = {"event_id": "event-1", "ticker": "AAPL", "score": 0.8}
+    candle = {
+        "ticker": "AAPL", "ts": "2026-10-29T14:00:00Z", "open": 100,
+        "high": 102, "low": 99, "close": 101, "volume": 1000, "source": "test",
+    }
+    _write_jsonl(tmp_path / "silver/news.jsonl", [article])
+    _write_jsonl(tmp_path / "silver/market_prices.jsonl", [candle])
+    _write_jsonl(tmp_path / "gold/news_market_correlation.jsonl", [correlation])
+
+    client = TestClient(app)
+    events = client.get("/events", params={"ticker": "aapl", "sentiment": "positive"})
+    search = client.get("/search", params={"q": "record profit", "ticker": "AAPL"})
+    prices = client.get("/prices/aapl")
+
+    assert events.status_code == 200
+    assert events.json()["total"] == 1
+    assert events.json()["items"][0]["correlations"] == [correlation]
+    assert search.json()["total"] == 1
+    assert len(prices.json()["candles"]) == 1
+    assert client.get("/events/missing").status_code == 404

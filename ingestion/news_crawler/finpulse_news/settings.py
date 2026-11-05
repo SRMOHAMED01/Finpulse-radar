@@ -20,6 +20,8 @@
 # - Verifie les CGU de chaque source avant de crawler.
 # ============================================================
 
+import os
+
 BOT_NAME = "finpulse_news"
 SPIDER_MODULES = ["finpulse_news.spiders"]
 NEWSPIDER_MODULE = "finpulse_news.spiders"
@@ -27,10 +29,11 @@ NEWSPIDER_MODULE = "finpulse_news.spiders"
 ROBOTSTXT_OBEY = True
 DOWNLOAD_DELAY = 1.0
 AUTOTHROTTLE_ENABLED = True
-USER_AGENT = "FinPulseRadarBot/0.1 (contact: ton-email@exemple.com)"  # TODO : mets ton contact
+USER_AGENT = os.getenv("FINPULSE_USER_AGENT", "FinPulseRadarBot/0.1 (set FINPULSE_USER_AGENT with your contact)")
 
 ITEM_PIPELINES = {
-    # TODO : "finpulse_news.pipelines.FinpulsePipeline": 300,
+    "finpulse_news.pipelines.FinpulsePipeline": 300,
 }
 
-# TODO : HTTPCACHE_ENABLED = True (dev seulement)
+HTTPCACHE_ENABLED = True
+HTTPCACHE_EXPIRATION_SECS = 3600
