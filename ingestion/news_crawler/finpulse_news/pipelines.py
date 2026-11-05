@@ -1,34 +1,27 @@
-# ============================================================
-# Pipeline Scrapy : nettoyage + dedoublonnage + sortie
-# ============================================================
-#
-# OBJECTIF
-# Valider chaque article avant de l'envoyer plus loin.
-#
-# CE QUE TU DOIS FAIRE
-# 1. Dans `process_item`, rejette (`DropItem`) un article sans titre ou sans URL.
-# 2. Garde un `set` des `event_id` deja vus pour ignorer les doublons de la session.
-# 3. Ecris l'article en JSON dans `data/raw/news/AAAA-MM-JJ/` (Bronze local, semaine 1).
-# 4. Semaine 3 : remplace l'ecriture fichier par un envoi Kafka (voir `streaming/producers`).
-#
-# VALIDATION (c'est fini quand...)
-# Lancer le spider 2 fois de suite ne produit aucun doublon.
-# ============================================================
-
+import json
+import os
 from scrapy.exceptions import DropItem
 
 
 class FinpulsePipeline:
     def open_spider(self, spider):
         self.seen = set()
-        # TODO : ouvrir le fichier de sortie ou creer le producer Kafka
+        self.out_dir = os.path.join("data", "raw", "news")
+        os.makedirs(self.out_dir, exist_ok=True)
 
     def process_item(self, item, spider):
-        # TODO 1 : valider champs obligatoires -> DropItem
-        # TODO 2 : ignorer si item['event_id'] deja dans self.seen
-        # TODO 3 : ecrire / publier
+        if not item.get("title") or not item.get("url") or not item.get("published_at"):
+            raise DropItem("missing required fields")
+        if item.get("event_id") in self.seen:
+            raise DropItem("duplicate event_id")
+        self.seen.add(item.get("event_id"))
+        date = (item.get("collected_at") or "")[:10] or "unknown"
+        folder = os.path.join(self.out_dir, date)
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, f"{item.get('event_id')}.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(dict(item), f, ensure_ascii=False, indent=2, default=str)
         return item
 
     def close_spider(self, spider):
-        # TODO : fermer proprement
         pass
