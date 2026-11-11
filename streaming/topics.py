@@ -3,6 +3,16 @@ from confluent_kafka.admin import AdminClient, NewTopic
 TOPICS = ["news.raw", "market.raw", "processing.dlq"]
 
 
+def is_known_topic(topic: str) -> bool:
+    return topic in TOPICS
+
+
+def require_known_topic(topic: str) -> str:
+    if not is_known_topic(topic):
+        raise ValueError(f"Unsupported Kafka topic: {topic}. Allowed topics: {TOPICS}")
+    return topic
+
+
 def create_topics(bootstrap: str = "localhost:9092"):
     admin = AdminClient({"bootstrap.servers": bootstrap})
     existing = set(admin.list_topics(timeout=10).topics.keys())

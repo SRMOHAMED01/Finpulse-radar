@@ -1,12 +1,17 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "market.raw",
-  "description": "TODO Mohamed : ajoute les regles (high >= low se verifie en code, pas ici).",
+  "description": "Raw market candle; ts must be a valid UTC ISO 8601 date-time ending in Z.",
   "type": "object",
   "required": ["ticker", "ts", "open", "high", "low", "close", "volume", "source"],
   "properties": {
     "ticker": {"type": "string"},
-    "ts": {"type": "string", "description": "UTC ISO 8601, debut de la bougie"},
+    "ts": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$",
+      "description": "UTC ISO 8601 date-time ending in Z, start of the candle"
+    },
     "open": {"type": "number", "exclusiveMinimum": 0},
     "high": {"type": "number", "exclusiveMinimum": 0},
     "low": {"type": "number", "exclusiveMinimum": 0},

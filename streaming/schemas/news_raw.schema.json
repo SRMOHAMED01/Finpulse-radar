@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "news.raw",
-  "description": "TODO Mohamed : complete avec les champs que ton spider produit vraiment. Garde docs/data_contracts.md synchronise.",
+  "description": "Raw news record; timestamps must be valid UTC ISO 8601 date-times ending in Z.",
   "type": "object",
   "required": ["event_id", "source", "url", "title", "published_at", "collected_at", "content_hash"],
   "properties": {
@@ -11,8 +11,18 @@
     "title": {"type": "string", "minLength": 1},
     "body": {"type": ["string", "null"]},
     "language": {"type": ["string", "null"]},
-    "published_at": {"type": "string", "description": "UTC ISO 8601"},
-    "collected_at": {"type": "string", "description": "UTC ISO 8601"},
+    "published_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$",
+      "description": "UTC ISO 8601 date-time ending in Z"
+    },
+    "collected_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$",
+      "description": "UTC ISO 8601 date-time ending in Z"
+    },
     "content_hash": {"type": "string"}
   },
   "additionalProperties": true

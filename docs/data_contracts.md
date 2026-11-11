@@ -6,7 +6,7 @@ Definir exactement les champs de chaque evenement echange entre les couches.
 ## Ce que tu dois faire
 1. Pour chaque topic, liste les champs, types et regles (obligatoire ou non).
 2. Garde ce fichier synchronise avec `streaming/schemas/*.json`.
-3. Regle : tous les timestamps en UTC ISO 8601 (`2026-10-29T08:30:00Z`).
+3. Regle : tous les timestamps doivent etre des dates-heures ISO 8601 valides en UTC, avec le suffixe `Z` (par exemple `2026-10-29T08:30:00Z`). Les dates invalides, les fuseaux manquants et les offsets non canoniques sont rejetes par le validateur.
 4. Definis la cle de deduplication de chaque flux.
 
 ## Validation
@@ -20,8 +20,8 @@ Chaque champ des schemas JSON est documente ici avec un exemple.
 | url | string | oui | https://example.test/article |
 | title | string non vide | oui | Apple reports quarterly earnings |
 | body | string ou null | non | Article body text |
-| published_at | string UTC ISO 8601 | oui | 2026-10-29T08:30:00Z |
-| collected_at | string UTC ISO 8601 | oui | 2026-10-29T08:31:12Z |
+| published_at | date-time ISO 8601 UTC, suffixe `Z` | oui | 2026-10-29T08:30:00Z |
+| collected_at | date-time ISO 8601 UTC, suffixe `Z` | oui | 2026-10-29T08:31:12Z |
 | content_hash | string | oui | sha256(title+body normalises) |
 | language | string ou null | non | en |
 
@@ -31,7 +31,7 @@ Cle d'idempotence : `event_id` (URL normalisee, sans parametres utm).
 | Champ | Type | Obligatoire | Exemple |
 |---|---|---|---|
 | ticker | string | oui | AAPL |
-| ts | string UTC ISO 8601 | oui | 2026-10-29T08:30:00Z |
+| ts | date-time ISO 8601 UTC, suffixe `Z` | oui | 2026-10-29T08:30:00Z |
 | open/high/low/close | number > 0 | oui | 100.25 |
 | volume | number >= 0 | oui | 1200000 |
 | currency | string ou null | non | USD |

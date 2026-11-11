@@ -60,3 +60,38 @@ def test_pipeline_rejects_invalid_market_data(tmp_path):
         assert "Invalid OHLCV" in str(exc)
     else:
         raise AssertionError("Invalid market record should be rejected")
+
+
+def test_pipeline_rejects_non_utc_news_timestamp(tmp_path):
+    article = {
+        "event_id": "evt-invalid-time",
+        "source": "test",
+        "url": "https://example.test/article",
+        "title": "Example article",
+        "published_at": "2026-10-29T14:00:00",
+        "collected_at": "2026-10-29T14:01:00Z",
+        "content_hash": "abc123",
+    }
+    _write(tmp_path / "raw/news/article.json", article)
+
+    try:
+        run_pipeline(tmp_path)
+    except ValueError as exc:
+        assert "Invalid news record" in str(exc)
+    else:
+        raise AssertionError("A timestamp without a UTC timezone must be rejected")
+
+
+def test_pipeline_rejects_invalid_market_timestamp(tmp_path):
+    candle = {
+        "ticker": "AAPL", "ts": "yesterday", "open": 100, "high": 101,
+        "low": 99, "close": 100, "volume": 1, "source": "test",
+    }
+    _write(tmp_path / "raw/market/candle.json", candle)
+
+    try:
+        run_pipeline(tmp_path)
+    except ValueError as exc:
+        assert "Invalid market record" in str(exc)
+    else:
+        raise AssertionError("An invalid market timestamp must be rejected")

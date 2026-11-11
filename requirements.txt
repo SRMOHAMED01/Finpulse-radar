@@ -1,33 +1,31 @@
-# ============================================================
-# Dependances Python
-# ============================================================
-#
-# OBJECTIF
-# Un seul fichier pour demarrer ; tu pourras le decouper par service plus tard.
-#
-# CE QUE TU DOIS FAIRE
-# 1. Installe : `python -m venv .venv && pip install -r requirements.txt`.
-# 2. Ajoute une librairie seulement quand tu en as besoin.
-# 3. Epingle les versions quand tout marche (pip freeze).
-#
-# VALIDATION (c'est fini quand...)
-# `pip install -r requirements.txt` passe sans erreur.
-# ============================================================
+# FinPulse Radar - Python Dependencies
 
+# Web Scraping & Ingestion
 scrapy
 playwright
 requests
+httpx
+
+# Streaming & Messaging
 confluent-kafka
 jsonschema
+
+# Distributed Processing & Lakehouse
 pyspark
 delta-spark
+pandas
+
+# NLP & Financial Intelligence
 spacy
 transformers
+
+# Serving API & Database
 fastapi
 uvicorn
 psycopg2-binary
 opensearch-py
-pandas
+
+# Testing & Quality
 pytest
 ruff
 python-dotenv

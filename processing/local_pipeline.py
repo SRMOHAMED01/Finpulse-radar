@@ -19,6 +19,7 @@ from processing.correlation_engine.windows import WINDOWS, window_return
 from processing.nlp.entity_extractor import extract
 from processing.nlp.event_classifier import classify
 from processing.nlp.sentiment import analyze
+from streaming.schemas import ValidationError, validate_payload
 
 
 def _parse_utc(value: str) -> datetime:
@@ -70,6 +71,17 @@ def run_pipeline(data_root: str | Path = "data") -> dict[str, int]:
     root = Path(data_root)
     raw_news = _read_json_records(root / "raw" / "news")
     raw_market = _read_json_records(root / "raw" / "market")
+
+    for record in raw_news:
+        try:
+            validate_payload(record, "news.raw")
+        except ValidationError as exc:
+            raise ValueError(f"Invalid news record: {exc.message}") from exc
+    for record in raw_market:
+        try:
+            validate_payload(record, "market.raw")
+        except ValidationError as exc:
+            raise ValueError(f"Invalid market record: {exc.message}") from exc
 
     news = _dedupe(raw_news, ("event_id",))
     market = _dedupe(raw_market, ("ticker", "ts", "source"))
