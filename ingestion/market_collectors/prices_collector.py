@@ -1,6 +1,7 @@
 import argparse
 import hashlib
 import json
+import logging
 import os
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -8,6 +9,8 @@ from pathlib import Path
 import requests
 
 from ingestion.market_collectors.base_collector import BaseCollector
+
+logger = logging.getLogger(__name__)
 
 
 class PricesCollector(BaseCollector):
@@ -77,12 +80,34 @@ def save_raw(rows, data_root: str | Path = "data") -> int:
     return len(rows)
 
 
+def publish_to_kafka(rows, bootstrap: str = "localhost:9092") -> int:
+    """Publish validated candles to Kafka topic market.raw with DLQ fallback."""
+    from streaming.producers.kafka_producer import EventProducer
+
+    producer = EventProducer(bootstrap=bootstrap)
+    sent_count = 0
+    for row in rows:
+        success = producer.send(topic="market.raw", key=row["ticker"], payload=row)
+        if success:
+            sent_count += 1
+    producer.close()
+    return sent_count
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Collect daily market candles to data/raw/market")
     parser.add_argument("--tickers", nargs="+", default=["AAPL", "MSFT"])
     parser.add_argument("--start", default=(datetime.now(UTC) - timedelta(days=7)).strftime("%Y-%m-%dT00:00:00Z"))
     parser.add_argument("--end", default=datetime.now(UTC).strftime("%Y-%m-%dT00:00:00Z"))
     parser.add_argument("--data-root", default=os.getenv("DATA_ROOT", "data"))
+    parser.add_argument("--publish-kafka", action="store_true", help="Publish candles to Kafka topic market.raw")
+    parser.add_argument("--kafka-bootstrap", default=os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092"))
     args = parser.parse_args()
+
     candles = PricesCollector().fetch(args.tickers, args.start, args.end)
-    print(f"Saved {save_raw(candles, args.data_root)} market candles.")
+    saved = save_raw(candles, args.data_root)
+    print(f"Saved {saved} market candles.")
+
+    if args.publish_kafka:
+        published = publish_to_kafka(candles, args.kafka_bootstrap)
+        print(f"Published {published}/{len(candles)} candles to Kafka market.raw.")
