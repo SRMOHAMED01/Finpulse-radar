@@ -35,10 +35,14 @@ def test_serving_endpoints_read_pipeline_tables(tmp_path, monkeypatch):
     events = client.get("/events", params={"ticker": "aapl", "sentiment": "positive"})
     search = client.get("/search", params={"q": "record profit", "ticker": "AAPL"})
     prices = client.get("/prices/aapl")
+    health = client.get("/health")
 
     assert events.status_code == 200
     assert events.json()["total"] == 1
     assert events.json()["items"][0]["correlations"] == [correlation]
     assert search.json()["total"] == 1
     assert len(prices.json()["candles"]) == 1
+    assert health.status_code == 200
+    assert health.json()["tables"]["silver_news"] == 1
+    assert health.json()["tables"]["gold_correlations"] == 1
     assert client.get("/events/missing").status_code == 404

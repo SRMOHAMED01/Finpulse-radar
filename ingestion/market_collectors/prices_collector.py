@@ -8,6 +8,7 @@ from pathlib import Path
 
 import requests
 
+from ingestion.common.retry import retry
 from ingestion.market_collectors.base_collector import BaseCollector
 
 logger = logging.getLogger(__name__)
@@ -22,6 +23,17 @@ class PricesCollector(BaseCollector):
     source = "yahoo_chart"
     endpoint = "https://query1.finance.yahoo.com/v8/finance/chart/{ticker}"
 
+    @retry(max_attempts=3, base_delay=1.0)
+    def _fetch_ticker(self, ticker: str, start_epoch: int, end_epoch: int) -> dict:
+        response = requests.get(
+            self.endpoint.format(ticker=ticker),
+            params={"period1": start_epoch, "period2": end_epoch, "interval": "1d", "events": "history"},
+            headers={"User-Agent": "FinPulseRadar/0.1"},
+            timeout=20,
+        )
+        response.raise_for_status()
+        return response.json()
+
     def fetch(self, tickers, start, end):
         rows = []
         start_epoch = int(_as_utc(start).timestamp())
@@ -29,19 +41,14 @@ class PricesCollector(BaseCollector):
         if start_epoch >= end_epoch:
             raise ValueError("start must be earlier than end")
         for ticker in tickers:
-            response = requests.get(
-                self.endpoint.format(ticker=ticker),
-                params={"period1": start_epoch, "period2": end_epoch, "interval": "1d", "events": "history"},
-                headers={"User-Agent": "FinPulseRadar/0.1"},
-                timeout=20,
-            )
-            response.raise_for_status()
-            payload = response.json()
+            ticker = ticker.upper()
+            payload = self._fetch_ticker(ticker, start_epoch, end_epoch)
             chart = payload.get("chart", {})
             if chart.get("error"):
                 raise RuntimeError(f"Market provider error for {ticker}: {chart['error']}")
             results = chart.get("result") or []
             if not results:
+                logger.warning("No market data returned for %s", ticker)
                 continue
             result = results[0]
             quote = result["indicators"]["quote"][0]
@@ -51,13 +58,14 @@ class PricesCollector(BaseCollector):
                 if any(value is None for value in values.values()):
                     continue
                 row = self.normalize({
-                    "ticker": ticker.upper(),
+                    "ticker": ticker,
                     "ts": datetime.fromtimestamp(timestamp, UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
                     **values,
                     "currency": currency,
                 })
                 self.validate(row)
                 rows.append(row)
+        logger.info("Fetched %s market candles for %s ticker(s)", len(rows), len(tickers))
         return rows
 
 

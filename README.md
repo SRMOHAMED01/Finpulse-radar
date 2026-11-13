@@ -28,7 +28,7 @@ Tables are read from `LAKEHOUSE_PATH` (default `data/lakehouse`). Missing tables
 ## Tests and optional infrastructure
 
 - Tests: `python -m pytest -q`
-- Optional local Kafka/Postgres: `docker compose up -d`; Kafka topics: `python -m streaming.topics`
+- Optional local Kafka/Postgres: `docker compose up -d`; Kafka topics: `python -m streaming.topics`; consume raw topics to `data/raw/`: `python -m streaming.consumers.raw_ingest_consumer --run-pipeline` (or `make consume-raw`); inspect DLQ: `python -m streaming.consumers.dlq_consumer --max-messages 50` (or `make consume-dlq`)
 - Optional permitted news source crawl: set `START_URL` and run `make crawl`. Scrapy obeys robots.txt and its configured delay; review each source's terms before use.
 - Live market collection: `python -m ingestion.market_collectors.prices_collector --tickers AAPL MSFT --start 2026-10-01T00:00:00Z --end 2026-11-01T00:00:00Z`. This uses Yahoo's chart endpoint; provider availability and terms may change.
 
