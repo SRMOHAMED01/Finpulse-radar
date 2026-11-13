@@ -23,6 +23,7 @@ def list_events(
     if sentiment:
         sentiment = sentiment.lower()
         articles = [a for a in articles if a.get("sentiment", {}).get("label") == sentiment]
+    articles.sort(key=lambda item: item.get("published_at", ""), reverse=True)
     total = len(articles)
     items = [{**article, "correlations": by_event.get(article["event_id"], [])} for article in articles[offset:offset + limit]]
     return {"warning": "Temporal association is not evidence of causation.", "items": items, "total": total, "limit": limit, "offset": offset}

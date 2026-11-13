@@ -1,18 +1,17 @@
 # Dashboard
 
-## Objectif
-Presenter evenements, sentiment et correlations de facon lisible.
+## Current status
+A production dashboard is not implemented yet. The API and Gold tables are ready for a first read-only view.
 
-## Ce que tu dois faire
-1. Fais-le EN DERNIER (semaine 8).
-2. Choisis : Power BI (plus rapide, branche sur PostgreSQL/Gold) ou React (plus de controle).
-3. Page 1 : cours d'un ticker + marqueurs des articles sur le graphique.
-4. Page 2 : liste des evenements avec sentiment et score.
-5. Page 3 : qualite des donnees (fraicheur, doublons, DLQ).
-6. Affiche partout l'avertissement 'correlation, pas causalite'.
+## MVP scope (next implementation slice)
+1. **Overview**: ticker selector, latest correlated events, and causality warning banner.
+2. **Events view**: table fed by `/events` with sentiment, event type, relevance score, and return windows.
+3. **Price view**: candles from `/prices/{ticker}` with article markers from correlated events.
+4. **Data quality**: simple counts from `/health` (silver/gold rows) and placeholders for freshness/DLQ metrics.
 
-## Validation
-Un visiteur comprend en 30 secondes quelle news a accompagne quel mouvement.
+## Implementation notes
+- Preferred first cut: lightweight React/Vite app or a simple static page consuming FastAPI locally.
+- Always display: "Temporal association is not evidence of causation."
+- Keep the first version read-only and local-first; do not add trading actions.
+- Use synthetic/demo data labeling clearly when demo datasets are shown.
 
-## Indices
-- Si tu manques de temps, 3 visuels propres valent mieux que 15 visuels brouillons.
