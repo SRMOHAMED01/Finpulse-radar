@@ -14,7 +14,7 @@
 # `make up` lance l'infra, `make test` lance les tests.
 # ============================================================
 
-.PHONY: up down logs topics test lint crawl market demo pipeline api
+.PHONY: up down logs topics consume-raw consume-dlq test lint crawl market demo pipeline api
 
 up:
 	docker compose up -d
@@ -27,6 +27,13 @@ logs:
 
 topics:
 	python -m streaming.topics
+
+consume-raw:
+	python -m streaming.consumers.raw_ingest_consumer --run-pipeline
+
+consume-dlq:
+	python -m streaming.consumers.dlq_consumer --max-messages 50
+
 
 test:
 	pytest -q
