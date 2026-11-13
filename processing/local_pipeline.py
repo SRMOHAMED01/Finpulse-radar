@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from processing.correlation_engine.anomalies import is_anomaly, volume_zscore
 from processing.correlation_engine.scoring import relevance_score
 from processing.correlation_engine.windows import WINDOWS, window_return
 from processing.nlp.entity_extractor import extract
@@ -116,6 +117,10 @@ def run_pipeline(data_root: str | Path = "data") -> dict[str, int]:
         {**record, "ticker": record["ticker"].upper(), "ts": _parse_utc(record["ts"])}
         for record in market
     ]
+    volumes_by_ticker: dict[str, list[float]] = {}
+    for price in normalized_market:
+        volumes_by_ticker.setdefault(price["ticker"], []).append(float(price["volume"]))
+
     gold: list[dict[str, Any]] = []
     for article in silver_news:
         published = _parse_utc(article["published_at"])
@@ -127,11 +132,15 @@ def run_pipeline(data_root: str | Path = "data") -> dict[str, int]:
             for label, horizon in WINDOWS.items():
                 result = window_return(ticker_prices, ticker, published, horizon)
                 returns[label] = round(result, 8) if result is not None else None
+            prior_prices = [price for price in ticker_prices if price["ts"] <= published]
+            base_price = max(prior_prices, key=lambda item: item["ts"], default=None)
+            base_volume = float(base_price["volume"]) if base_price else 0.0
+            vol_z = volume_zscore(volumes_by_ticker.get(ticker, []), base_volume)
             five_minute_return = returns["5m"]
             score = relevance_score(
                 minutes_after=5,
                 ret=five_minute_return or 0.0,
-                volume_z=0.0,
+                volume_z=vol_z,
                 sentiment=sentiment,
             )
             gold.append({
@@ -143,6 +152,8 @@ def run_pipeline(data_root: str | Path = "data") -> dict[str, int]:
                 "event_type": article["classification"]["event_type"],
                 "sentiment": article["sentiment"],
                 "returns": returns,
+                "volume_zscore": round(vol_z, 4),
+                "volume_anomaly": is_anomaly(vol_z),
                 "score": score["score"],
                 "score_components": score["components"],
                 "warning": "Temporal association is not evidence of causation.",

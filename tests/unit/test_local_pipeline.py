@@ -44,6 +44,8 @@ def test_pipeline_enriches_and_replays_idempotently(tmp_path):
     assert result["ticker"] == "AAPL"
     assert result["returns"]["5m"] == 0.01
     assert result["sentiment"]["label"] == "positive"
+    assert "volume_zscore" in result
+    assert "volume_anomaly" in result
     assert "not evidence of causation" in result["warning"]
 
 
