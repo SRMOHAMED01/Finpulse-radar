@@ -1,4 +1,5 @@
 import json
+import logging
 from datetime import datetime, timezone
 
 from confluent_kafka import Producer
@@ -6,6 +7,8 @@ from jsonschema import ValidationError
 
 from streaming.schemas import validate_payload
 from streaming.topics import require_known_topic
+
+logger = logging.getLogger(__name__)
 
 
 class EventProducer:
@@ -15,12 +18,14 @@ class EventProducer:
             "enable.idempotence": True,
             "acks": "all",
         })
+        self.delivery_errors = 0
 
     def _delivery(self, err, msg):
         if err:
-            print(f"delivery failed: {err}")
+            self.delivery_errors += 1
+            logger.error("Kafka delivery failed: %s", err)
         else:
-            print(f"delivered to {msg.topic()} [{msg.partition()}]")
+            logger.debug("Delivered to %s [%s]", msg.topic(), msg.partition())
 
     def send(self, topic, key, payload, schema=None):
         try:
@@ -35,6 +40,7 @@ class EventProducer:
             self.send_to_dlq(topic, payload, reason)
             return False
         self.producer.produce(topic, key=key, value=json.dumps(payload), on_delivery=self._delivery)
+        self.producer.poll(0)
         return True
 
     def send_to_dlq(self, original_topic, payload, reason):
@@ -46,6 +52,8 @@ class EventProducer:
             "failed_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         }
         self.producer.produce(dlq_topic, key=None, value=json.dumps(dlq_msg), on_delivery=self._delivery)
+        self.producer.poll(0)
 
     def close(self):
-        self.producer.flush()
+        self.producer.flush(10)
+

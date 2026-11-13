@@ -39,4 +39,4 @@ Cle d'idempotence : `event_id` (URL normalisee, sans parametres utm).
 
 Regles OHLCV : `high >= low`, prix strictement positifs, volume non negatif. Cle d'idempotence : `(ticker, ts, source)`.
 
-Les tables Silver/Gold locales sont des JSONL. Les champs Gold incluent le rendement disponible sur `5m`, `1h`, et `1d`, un score de pertinence, ses composantes, et l'avertissement de non-causalite.
+Les tables Silver/Gold locales sont des JSONL. La table Silver `news.jsonl` ajoute les enrichissements `entities`, `sentiment` et `classification`. La table Gold `news_market_correlation.jsonl` inclut le rendement disponible sur `5m`, `1h`, et `1d`, `volume_zscore`, `volume_anomaly`, un score de pertinence, ses composantes, et l'avertissement de non-causalite.

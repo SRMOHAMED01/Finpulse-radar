@@ -1,21 +1,21 @@
-# ============================================================
-# Image Docker de l'API FastAPI
-# ============================================================
-#
-# OBJECTIF
-# Servir l'API dans un conteneur leger.
-#
-# CE QUE TU DOIS FAIRE
-# 1. Base `python:3.11-slim`.
-# 2. Installe seulement les dependances de l'API.
-# 3. Lance `uvicorn apps.api.main:app --host 0.0.0.0 --port 8000`.
-# 4. Ajoute un `HEALTHCHECK` sur `/health`.
-#
-# VALIDATION (c'est fini quand...)
-# `curl localhost:8000/health` repond depuis le conteneur.
-# ============================================================
-
 FROM python:3.11-slim
+
 WORKDIR /app
-# TODO
-CMD ["echo", "TODO"]
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    LAKEHOUSE_PATH=/app/data/lakehouse
+
+COPY requirements.txt ./
+RUN pip install --no-cache-dir fastapi uvicorn pydantic python-dotenv
+
+COPY apps ./apps
+COPY processing ./processing
+COPY streaming ./streaming
+COPY ingestion ./ingestion
+
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"
+
+CMD ["uvicorn", "apps.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+
