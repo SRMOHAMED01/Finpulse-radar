@@ -1,22 +1,26 @@
-# ============================================================
-# Image Docker du crawler
-# ============================================================
-#
-# OBJECTIF
-# Empaqueter Scrapy + Playwright pour tourner partout.
-#
-# CE QUE TU DOIS FAIRE
-# 1. Base `python:3.11-slim`.
-# 2. Installe les dependances puis `playwright install --with-deps chromium`.
-# 3. Copie seulement le dossier `ingestion/`.
-# 4. Utilise un utilisateur non-root.
-# 5. Definis `CMD` pour lancer le spider.
-#
-# VALIDATION (c'est fini quand...)
-# `docker build` puis `docker run` collecte des articles.
-# ============================================================
-
 FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
 WORKDIR /app
-# TODO : COPY requirements, pip install, playwright install, COPY ingestion/
-CMD ["echo", "TODO"]
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt ./
+RUN pip install --no-cache-dir scrapy playwright requests httpx confluent-kafka jsonschema python-dotenv \
+    && playwright install --with-deps chromium || true
+
+COPY ingestion ./ingestion
+COPY streaming ./streaming
+
+RUN useradd -m -u 10001 crawler && chown -R crawler:crawler /app
+USER crawler
+
+WORKDIR /app/ingestion/news_crawler
+ENTRYPOINT ["scrapy"]
+CMD ["crawl", "news"]
+

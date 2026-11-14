@@ -1,21 +1,24 @@
-# ============================================================
-# Image Docker des jobs Spark
-# ============================================================
-#
-# OBJECTIF
-# Lancer les jobs PySpark dans un conteneur reproductible.
-#
-# CE QUE TU DOIS FAIRE
-# 1. Base avec Java + Python.
-# 2. Installe pyspark et delta-spark aux versions compatibles.
-# 3. Copie `processing/`.
-# 4. Definis le point d'entree selon le job a lancer.
-#
-# VALIDATION (c'est fini quand...)
-# Un job bronze se lance dans le conteneur.
-# ============================================================
-
 FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    JAVA_HOME=/usr/lib/jvm/default-java
+
 WORKDIR /app
-# TODO
-CMD ["echo", "TODO"]
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    default-jre-headless procps ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt ./
+RUN pip install --no-cache-dir pyspark==3.5.1 delta-spark==3.2.0 pandas confluent-kafka jsonschema python-dotenv
+
+COPY processing ./processing
+COPY streaming ./streaming
+COPY ingestion ./ingestion
+
+ENV LAKEHOUSE_PATH=/app/data/lakehouse
+ENTRYPOINT ["python", "-m"]
+CMD ["processing.spark_jobs.bronze_ingest", "--help"]
+
