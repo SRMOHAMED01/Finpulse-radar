@@ -26,3 +26,21 @@ def read_table(layer: str, table: str) -> list[dict[str, Any]]:
                 raise TypeError(f"Expected a JSON object at {path}:{line_number}")
             records.append(value)
     return records
+
+
+def table_stats() -> dict[str, Any]:
+    """Return basic counts and availability for serving tables."""
+    news = read_table("silver", "news.jsonl")
+    prices = read_table("silver", "market_prices.jsonl")
+    gold = read_table("gold", "news_market_correlation.jsonl")
+    tickers = sorted({row.get("ticker") for row in prices if row.get("ticker")})
+    return {
+        "lakehouse_path": str(lakehouse_root()),
+        "tables": {
+            "silver_news": len(news),
+            "silver_market": len(prices),
+            "gold_correlations": len(gold),
+        },
+        "tickers": tickers,
+        "warning": "Temporal association is not evidence of causation.",
+    }

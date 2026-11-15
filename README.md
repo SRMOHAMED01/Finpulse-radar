@@ -18,6 +18,8 @@ The demo writes raw JSON under `data/raw/` and derived JSONL under `data/lakehou
 ## API
 
 - `GET /health`
+- `GET /stats` (table counts, lakehouse path, detected tickers)
+- `GET /dashboard` (minimal local read-only dashboard UI)
 - `GET /events?ticker=AAPL&sentiment=positive&limit=20&offset=0`
 - `GET /events/{event_id}`
 - `GET /prices/{ticker}?start=2026-10-29T14:00:00Z&end=2026-10-30T14:00:00Z`

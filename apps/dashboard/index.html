@@ -1,0 +1,115 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FinPulse Radar Dashboard</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; color: #1b2430; background: #f7f9fc; }
+    h1 { margin-bottom: 4px; }
+    .warn { background: #fff4e5; border: 1px solid #f0c36d; padding: 10px 12px; border-radius: 6px; margin: 12px 0 18px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .card { background: #fff; border: 1px solid #d9e1ec; border-radius: 8px; padding: 12px; }
+    .label { font-size: 12px; color: #5a6b80; text-transform: uppercase; }
+    .value { font-size: 24px; font-weight: 700; margin-top: 4px; }
+    .controls { margin: 12px 0; display: flex; gap: 8px; flex-wrap: wrap; }
+    input, button { padding: 8px 10px; border: 1px solid #c6d2e1; border-radius: 6px; }
+    button { background: #16324f; color: #fff; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #d9e1ec; }
+    th, td { padding: 8px; border-bottom: 1px solid #edf2f7; text-align: left; font-size: 13px; vertical-align: top; }
+    th { background: #f0f4fa; }
+    .muted { color: #66788a; font-size: 13px; }
+    pre { white-space: pre-wrap; word-break: break-word; margin: 0; }
+  </style>
+</head>
+<body>
+  <h1>FinPulse Radar</h1>
+  <div class="muted">Local read-only dashboard (demo/MVP). Data source: FastAPI + local lakehouse.</div>
+  <div class="warn"><strong>Warning:</strong> Temporal association is not evidence of causation. Outputs are exploratory signals, not investment advice.</div>
+
+  <div class="grid">
+    <div class="card"><div class="label">Silver News</div><div id="newsCount" class="value">-</div></div>
+    <div class="card"><div class="label">Silver Prices</div><div id="priceCount" class="value">-</div></div>
+    <div class="card"><div class="label">Gold Correlations</div><div id="goldCount" class="value">-</div></div>
+    <div class="card"><div class="label">Tickers</div><div id="tickers" class="value" style="font-size:16px">-</div></div>
+  </div>
+
+  <div class="controls">
+    <input id="ticker" placeholder="Ticker (e.g. AAPL)" />
+    <input id="query" placeholder="Search text (optional)" />
+    <button onclick="loadAll()">Refresh</button>
+  </div>
+
+  <h3>Recent Events</h3>
+  <table>
+    <thead><tr><th>Published</th><th>Ticker(s)</th><th>Title</th><th>Sentiment</th><th>Event</th><th>Correlations</th></tr></thead>
+    <tbody id="eventsBody"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
+  </table>
+
+  <h3 style="margin-top:18px">API Status</h3>
+  <pre id="status" class="card muted">Loading…</pre>
+
+<script>
+const apiBase = location.origin;
+
+async function fetchJson(path) {
+  const res = await fetch(apiBase + path);
+  if (!res.ok) throw new Error(path + ' -> ' + res.status);
+  return res.json();
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;','\'':'&#39;'}[c]));
+}
+
+async function loadStats() {
+  const stats = await fetchJson('/stats');
+  document.getElementById('newsCount').textContent = stats.tables?.silver_news ?? 0;
+  document.getElementById('priceCount').textContent = stats.tables?.silver_market ?? 0;
+  document.getElementById('goldCount').textContent = stats.tables?.gold_correlations ?? 0;
+  document.getElementById('tickers').textContent = (stats.tickers || []).join(', ') || '-';
+  document.getElementById('status').textContent = JSON.stringify(stats, null, 2);
+}
+
+async function loadEvents() {
+  const ticker = document.getElementById('ticker').value.trim();
+  const q = document.getElementById('query').value.trim();
+  let data;
+  if (q) {
+    const params = new URLSearchParams({ q, limit: '20' });
+    if (ticker) params.set('ticker', ticker);
+    data = await fetchJson('/search?' + params.toString());
+    data.items = data.hits || [];
+  } else {
+    const params = new URLSearchParams({ limit: '20' });
+    if (ticker) params.set('ticker', ticker);
+    data = await fetchJson('/events?' + params.toString());
+  }
+  const rows = (data.items || []).map(item => {
+    const tickers = (item.entities || []).map(e => e.ticker).filter(Boolean).join(', ') || '-';
+    const corr = (item.correlations || []).map(c => `${c.ticker}:${(c.score ?? '-')}`).join(', ') || '-';
+    return `<tr>
+      <td>${esc(item.published_at || '-')}</td>
+      <td>${esc(tickers)}</td>
+      <td>${esc(item.title || '-')}</td>
+      <td>${esc(item.sentiment?.label || '-')} (${esc(item.sentiment?.score ?? '-')})</td>
+      <td>${esc(item.classification?.event_type || '-')}</td>
+      <td>${esc(corr)}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('eventsBody').innerHTML = rows || '<tr><td colspan="6" class="muted">No events found.</td></tr>';
+}
+
+async function loadAll() {
+  try {
+    await Promise.all([loadStats(), loadEvents()]);
+  } catch (err) {
+    document.getElementById('status').textContent = 'Error: ' + err.message + '\nMake sure API is running and CORS allows this origin.';
+    document.getElementById('eventsBody').innerHTML = '<tr><td colspan="6" class="muted">Failed to load data.</td></tr>';
+  }
+}
+
+loadAll();
+</script>
+</body>
+</html>
