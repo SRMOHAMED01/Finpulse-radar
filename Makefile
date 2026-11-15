@@ -14,7 +14,7 @@
 # `make up` lance l'infra, `make test` lance les tests.
 # ============================================================
 
-.PHONY: up down logs topics consume-raw consume-dlq test lint crawl market demo pipeline api
+.PHONY: up down logs topics consume-raw consume-dlq sync-db test lint crawl market demo pipeline api
 
 up:
 	docker compose up -d
@@ -33,6 +33,9 @@ consume-raw:
 
 consume-dlq:
 	python -m streaming.consumers.dlq_consumer --max-messages 50
+
+sync-db:
+	python scripts/sync_lakehouse_to_postgres.py --init-db
 
 
 test:

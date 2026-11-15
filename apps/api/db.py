@@ -190,3 +190,53 @@ def upsert_market_prices(rows: list[dict[str, Any]]) -> int:
         row.get("close"), row.get("volume"), row.get("currency"), row.get("source"),
     ) for row in rows]
     return executemany(sql, params)
+
+
+def fetch_market_prices(
+    ticker: str,
+    start: str | None = None,
+    end: str | None = None,
+) -> list[dict[str, Any]]:
+    """Read market candles from PostgreSQL, ordered by timestamp."""
+    sql = """
+    SELECT ticker, ts, open, high, low, close, volume, currency, source
+    FROM market_prices
+    WHERE ticker = %s
+    """
+    params: list[Any] = [ticker.upper()]
+    if start:
+        sql += " AND ts >= %s"
+        params.append(start)
+    if end:
+        sql += " AND ts <= %s"
+        params.append(end)
+    sql += " ORDER BY ts ASC"
+    rows = query(sql, tuple(params))
+    normalized: list[dict[str, Any]] = []
+    for row in rows:
+        item = dict(row)
+        ts = item.get("ts")
+        if hasattr(ts, "isoformat"):
+            iso = ts.isoformat()
+            if iso.endswith("+00:00"):
+                iso = iso[:-6] + "Z"
+            item["ts"] = iso
+        for field in ("open", "high", "low", "close"):
+            if item.get(field) is not None:
+                item[field] = float(item[field])
+        if item.get("volume") is not None:
+            item["volume"] = int(item["volume"])
+        normalized.append(item)
+    return normalized
+
+
+def fetch_serving_counts() -> dict[str, int]:
+    """Return serving table counts from PostgreSQL."""
+    counts = {"silver_news": 0, "silver_market": 0, "gold_correlations": 0}
+    market = query("SELECT COUNT(*) AS n FROM market_prices")
+    gold = query("SELECT COUNT(*) AS n FROM gold_correlations")
+    if market:
+        counts["silver_market"] = int(market[0].get("n", 0) or 0)
+    if gold:
+        counts["gold_correlations"] = int(gold[0].get("n", 0) or 0)
+    return counts

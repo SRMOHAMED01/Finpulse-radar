@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException
 
-from apps.api.repository import read_table
+from apps.api.repository import get_prices as get_prices_from_repo
 
 router = APIRouter(prefix="/prices", tags=["prices"])
 
@@ -21,13 +21,6 @@ def get_prices(ticker: str, start: str | None = None, end: str | None = None):
         raise HTTPException(status_code=422, detail="start/end must be ISO 8601 timestamps") from exc
     if start_dt and end_dt and start_dt > end_dt:
         raise HTTPException(status_code=422, detail="start must not be later than end")
-    candles = [
-        row for row in read_table("silver", "market_prices.jsonl")
-        if row.get("ticker", "").upper() == ticker.upper()
-    ]
-    if start_dt:
-        candles = [row for row in candles if _parse_timestamp(row["ts"]) >= start_dt]
-    if end_dt:
-        candles = [row for row in candles if _parse_timestamp(row["ts"]) <= end_dt]
-    candles.sort(key=lambda row: row["ts"])
+    candles = get_prices_from_repo(ticker, start=start, end=end)
+    candles.sort(key=lambda row: str(row.get("ts", "")))
     return {"ticker": ticker.upper(), "start": start, "end": end, "candles": candles}

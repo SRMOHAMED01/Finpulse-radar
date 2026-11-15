@@ -18,14 +18,14 @@ The demo writes raw JSON under `data/raw/` and derived JSONL under `data/lakehou
 ## API
 
 - `GET /health`
-- `GET /stats` (table counts, lakehouse path, detected tickers)
+- `GET /stats` (table counts, lakehouse path, detected tickers, read backend)
 - `GET /dashboard` (minimal local read-only dashboard UI)
 - `GET /events?ticker=AAPL&sentiment=positive&limit=20&offset=0`
 - `GET /events/{event_id}`
 - `GET /prices/{ticker}?start=2026-10-29T14:00:00Z&end=2026-10-30T14:00:00Z`
 - `GET /search?q=earnings&ticker=AAPL&limit=10`
 
-Tables are read from `LAKEHOUSE_PATH` (default `data/lakehouse`). Missing tables return empty result sets.
+Tables are read from local JSONL under `LAKEHOUSE_PATH` (default `data/lakehouse`) by default. Set `API_READ_BACKEND=postgres` to read market/gold counts and prices from PostgreSQL (with JSONL fallback on errors). Missing tables return empty result sets.
 
 ## Tests and optional infrastructure
 
