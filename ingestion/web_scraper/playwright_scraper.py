@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import argparse
+import json
 import logging
 from datetime import datetime
 from urllib.parse import urlsplit
@@ -14,8 +16,31 @@ from ingestion.common.ids import (
     to_utc_iso,
     utc_now_iso,
 )
+from ingestion.common.retry import retry
 
 logger = logging.getLogger(__name__)
+
+
+def _normalize_body(paragraphs: list[str], max_chars: int = 8000) -> str | None:
+    cleaned = [p.strip() for p in paragraphs if p and p.strip()]
+    if not cleaned:
+        return None
+    text = " ".join(cleaned)
+    return text[:max_chars].strip() or None
+
+
+@retry(max_attempts=2, base_delay=1.0)
+def _load_page(page, url: str, wait_selector: str | None, timeout_ms: int) -> None:
+    page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
+    if wait_selector:
+        page.wait_for_selector(wait_selector, timeout=timeout_ms)
+        return
+    for selector in ("article", "main", "h1"):
+        try:
+            page.wait_for_selector(selector, timeout=min(5000, timeout_ms))
+            return
+        except PlaywrightTimeoutError:
+            continue
 
 
 def scrape_article(
@@ -38,31 +63,19 @@ def scrape_article(
             user_agent="FinPulseRadar/1.0 (+https://github.com/SRMOHAMED01/Finpulse-radar)"
         )
         page = context.new_page()
-
         try:
-            page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
-
-            # Wait for specific selector or common article containers if given
-            if wait_selector:
-                page.wait_for_selector(wait_selector, timeout=timeout_ms)
-            else:
-                for selector in ("article", "main", "h1"):
-                    try:
-                        page.wait_for_selector(selector, timeout=5000)
-                        break
-                    except PlaywrightTimeoutError:
-                        continue
+            _load_page(page, url, wait_selector=wait_selector, timeout_ms=timeout_ms)
 
             title = (
                 page.locator("h1").first.text_content()
+                or page.locator("meta[property='og:title']").first.get_attribute("content")
                 or page.locator("title").first.text_content()
                 or ""
             ).strip()
 
-            paragraphs = page.locator("article p, main p, p").all_text_contents()
-            body = " ".join(p.strip() for p in paragraphs if p.strip())
+            paragraphs = page.locator("article p, main p, [role='main'] p, p").all_text_contents()
+            body = _normalize_body(paragraphs)
 
-            # Attempt to extract publication timestamp from meta or time tags
             published_at = None
             for meta_sel in (
                 'meta[property="article:published_time"]',
@@ -85,15 +98,13 @@ def scrape_article(
             except (ValueError, TypeError):
                 published_iso = utc_now_iso()
 
-            event_id = make_event_id(url)
-            content_hash = make_content_hash(title, body)
-
+            content_hash = make_content_hash(title, body or "")
             return {
-                "event_id": event_id,
+                "event_id": make_event_id(url),
                 "source": parsed.hostname,
                 "url": url,
-                "title": title,
-                "body": body or None,
+                "title": title or parsed.hostname,
+                "body": body,
                 "published_at": published_iso,
                 "collected_at": utc_now_iso(),
                 "content_hash": content_hash,
@@ -104,11 +115,15 @@ def scrape_article(
             browser.close()
 
 
-if __name__ == "__main__":
-    import argparse
-    import json
-
+def main() -> None:
     parser = argparse.ArgumentParser(description="Scrape a dynamic news page using Playwright")
     parser.add_argument("url", help="Target article URL")
+    parser.add_argument("--wait-selector", default=None)
+    parser.add_argument("--timeout-ms", type=int, default=30000)
+    parser.add_argument("--headed", action="store_true", help="Run browser in headed mode")
     args = parser.parse_args()
-    print(json.dumps(scrape_article(args.url), indent=2))
+    print(json.dumps(scrape_article(args.url, wait_selector=args.wait_selector, timeout_ms=args.timeout_ms, headless=not args.headed), indent=2))
+
+
+if __name__ == "__main__":
+    main()

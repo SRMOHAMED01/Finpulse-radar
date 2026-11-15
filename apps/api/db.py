@@ -76,6 +76,17 @@ def execute(sql: str, params: tuple | list | dict = ()) -> int:
             return cursor.rowcount
 
 
+def executemany(sql: str, params_seq: list[tuple | list | dict]) -> int:
+    """Execute a parameterized statement for many rows and commit once."""
+    if not params_seq:
+        return 0
+    with get_connection() as conn:
+        with conn.cursor() as cursor:
+            cursor.executemany(sql, params_seq)
+            conn.commit()
+            return cursor.rowcount
+
+
 def init_db() -> None:
     """Create essential serving tables and indices if they do not exist."""
     schema_sql = """
@@ -117,3 +128,65 @@ def init_db() -> None:
     """
     execute(schema_sql)
     logger.info("PostgreSQL database tables initialized.")
+
+
+def upsert_gold_correlations(rows: list[dict[str, Any]]) -> int:
+    """Insert or update Gold correlation rows in PostgreSQL."""
+    if not rows:
+        return 0
+    import json as _json
+
+    sql = """
+    INSERT INTO gold_correlations (
+        event_id, ticker, published_at, url, title, event_type,
+        sentiment_label, sentiment_score, ret_5m, ret_1h, ret_1d,
+        relevance_score, score_components, warning
+    ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+    ON CONFLICT (event_id, ticker) DO UPDATE SET
+        published_at = EXCLUDED.published_at,
+        url = EXCLUDED.url,
+        title = EXCLUDED.title,
+        event_type = EXCLUDED.event_type,
+        sentiment_label = EXCLUDED.sentiment_label,
+        sentiment_score = EXCLUDED.sentiment_score,
+        ret_5m = EXCLUDED.ret_5m,
+        ret_1h = EXCLUDED.ret_1h,
+        ret_1d = EXCLUDED.ret_1d,
+        relevance_score = EXCLUDED.relevance_score,
+        score_components = EXCLUDED.score_components,
+        warning = EXCLUDED.warning
+    """
+    params = []
+    for row in rows:
+        sentiment = row.get("sentiment") or {}
+        returns = row.get("returns") or {}
+        params.append((
+            row.get("event_id"), row.get("ticker"), row.get("published_at"), row.get("url"), row.get("title"),
+            row.get("event_type"), sentiment.get("label"), sentiment.get("score"),
+            returns.get("5m"), returns.get("1h"), returns.get("1d"),
+            row.get("score"), _json.dumps(row.get("score_components") or {}),
+            row.get("warning", "Temporal association is not evidence of causation."),
+        ))
+    return executemany(sql, params)
+
+
+def upsert_market_prices(rows: list[dict[str, Any]]) -> int:
+    """Insert or update market candle rows in PostgreSQL."""
+    if not rows:
+        return 0
+    sql = """
+    INSERT INTO market_prices (ticker, ts, open, high, low, close, volume, currency, source)
+    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
+    ON CONFLICT (ticker, ts, source) DO UPDATE SET
+        open = EXCLUDED.open,
+        high = EXCLUDED.high,
+        low = EXCLUDED.low,
+        close = EXCLUDED.close,
+        volume = EXCLUDED.volume,
+        currency = EXCLUDED.currency
+    """
+    params = [(
+        str(row.get("ticker", "")).upper(), row.get("ts"), row.get("open"), row.get("high"), row.get("low"),
+        row.get("close"), row.get("volume"), row.get("currency"), row.get("source"),
+    ) for row in rows]
+    return executemany(sql, params)
