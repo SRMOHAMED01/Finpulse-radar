@@ -36,15 +36,7 @@ def read_table(layer: str, table: str) -> list[dict[str, Any]]:
     return records
 
 
-def get_prices(ticker: str, start: str | None = None, end: str | None = None) -> list[dict[str, Any]]:
-    """Return market candles for a ticker from the configured read backend."""
-    if read_backend() == "postgres":
-        try:
-            from apps.api.db import fetch_market_prices
-
-            return fetch_market_prices(ticker, start=start, end=end)
-        except Exception as exc:
-            logger.warning("PostgreSQL price read failed, falling back to JSONL: %s", exc)
+def _jsonl_prices(ticker: str, start: str | None = None, end: str | None = None) -> list[dict[str, Any]]:
     candles = [row for row in read_table("silver", "market_prices.jsonl") if row.get("ticker", "").upper() == ticker.upper()]
     if start:
         candles = [row for row in candles if str(row.get("ts", "")) >= start]
@@ -54,11 +46,81 @@ def get_prices(ticker: str, start: str | None = None, end: str | None = None) ->
     return candles
 
 
+def get_prices(ticker: str, start: str | None = None, end: str | None = None) -> list[dict[str, Any]]:
+    """Return market candles for a ticker from the configured read backend."""
+    if read_backend() == "postgres":
+        try:
+            from apps.api.db import fetch_market_prices
+
+            return fetch_market_prices(ticker, start=start, end=end)
+        except Exception as exc:
+            logger.warning("PostgreSQL price read failed, falling back to JSONL: %s", exc)
+    return _jsonl_prices(ticker, start=start, end=end)
+
+
+def _jsonl_correlations(event_id: str | None = None) -> list[dict[str, Any]]:
+    rows = read_table("gold", "news_market_correlation.jsonl")
+    if event_id:
+        rows = [row for row in rows if row.get("event_id") == event_id]
+    return rows
+
+
+def get_correlations(event_id: str | None = None) -> list[dict[str, Any]]:
+    if read_backend() == "postgres":
+        try:
+            from apps.api.db import fetch_gold_correlations
+
+            return fetch_gold_correlations(event_id=event_id)
+        except Exception as exc:
+            logger.warning("PostgreSQL correlation read failed, falling back to JSONL: %s", exc)
+    return _jsonl_correlations(event_id=event_id)
+
+
+def _jsonl_news(event_id: str | None = None) -> list[dict[str, Any]]:
+    rows = read_table("silver", "news.jsonl")
+    if event_id:
+        rows = [row for row in rows if row.get("event_id") == event_id]
+    rows.sort(key=lambda item: item.get("published_at", ""), reverse=True)
+    return rows
+
+
+def get_news(event_id: str | None = None) -> list[dict[str, Any]]:
+    if read_backend() == "postgres":
+        try:
+            from apps.api.db import fetch_silver_news
+
+            return fetch_silver_news(event_id=event_id)
+        except Exception as exc:
+            logger.warning("PostgreSQL news read failed, falling back to JSONL: %s", exc)
+    return _jsonl_news(event_id=event_id)
+
+
+def get_event(event_id: str) -> dict[str, Any] | None:
+    rows = get_news(event_id=event_id)
+    return rows[0] if rows else None
+
+
+def search_news(q: str, ticker: str | None = None, limit: int = 10) -> list[dict[str, Any]]:
+    query = q.strip().casefold()
+    if not query:
+        return []
+    articles = get_news()
+    if ticker:
+        wanted = ticker.upper()
+        articles = [a for a in articles if wanted in {e["ticker"] for e in a.get("entities", [])}]
+    hits = [
+        article for article in articles
+        if query in f"{article.get('title', '')} {article.get('body', '')}".casefold()
+    ]
+    hits.sort(key=lambda item: item.get("published_at", ""), reverse=True)
+    return hits[:limit]
+
+
 def table_stats() -> dict[str, Any]:
     """Return basic counts and availability for serving tables."""
-    news = read_table("silver", "news.jsonl")
-    prices = read_table("silver", "market_prices.jsonl")
-    gold = read_table("gold", "news_market_correlation.jsonl")
+    news = get_news()
+    prices = _jsonl_prices_for_stats()
+    gold = get_correlations()
     tickers = sorted({row.get("ticker") for row in prices if row.get("ticker")})
     tables = {
         "silver_news": len(news),
@@ -71,11 +133,11 @@ def table_stats() -> dict[str, Any]:
             from apps.api.db import fetch_serving_counts
 
             db_counts = fetch_serving_counts()
-            # Keep local news count as authoritative until news is synced to DB.
-            tables["silver_market"] = db_counts.get("silver_market", tables["silver_market"])
-            tables["gold_correlations"] = db_counts.get("gold_correlations", tables["gold_correlations"])
+            for key in ("silver_news", "silver_market", "gold_correlations"):
+                if key in db_counts:
+                    tables[key] = db_counts[key]
         except Exception as exc:
-            logger.warning("PostgreSQL stats read failed, using JSONL counts: %s", exc)
+            logger.warning("PostgreSQL stats read failed, using available counts: %s", exc)
             backend = "jsonl"
     return {
         "read_backend": backend,
@@ -84,3 +146,7 @@ def table_stats() -> dict[str, Any]:
         "tickers": tickers,
         "warning": "Temporal association is not evidence of causation.",
     }
+
+
+def _jsonl_prices_for_stats() -> list[dict[str, Any]]:
+    return read_table("silver", "market_prices.jsonl")

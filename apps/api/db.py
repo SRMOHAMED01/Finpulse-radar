@@ -122,9 +122,26 @@ def init_db() -> None:
         PRIMARY KEY (ticker, ts, source)
     );
 
+    CREATE TABLE IF NOT EXISTS silver_news (
+        event_id VARCHAR(64) PRIMARY KEY,
+        source VARCHAR(64),
+        url TEXT,
+        title TEXT NOT NULL,
+        body TEXT,
+        published_at TIMESTAMPTZ NOT NULL,
+        collected_at TIMESTAMPTZ,
+        content_hash VARCHAR(64),
+        language VARCHAR(16),
+        entities JSONB,
+        sentiment JSONB,
+        classification JSONB,
+        created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+
     CREATE INDEX IF NOT EXISTS idx_gold_ticker ON gold_correlations (ticker);
     CREATE INDEX IF NOT EXISTS idx_gold_published ON gold_correlations (published_at DESC);
     CREATE INDEX IF NOT EXISTS idx_market_ticker_ts ON market_prices (ticker, ts DESC);
+    CREATE INDEX IF NOT EXISTS idx_silver_news_published ON silver_news (published_at DESC);
     """
     execute(schema_sql)
     logger.info("PostgreSQL database tables initialized.")
@@ -230,11 +247,127 @@ def fetch_market_prices(
     return normalized
 
 
+def upsert_silver_news(rows: list[dict[str, Any]]) -> int:
+    """Insert or update Silver news rows in PostgreSQL."""
+    if not rows:
+        return 0
+    import json as _json
+
+    sql = """
+    INSERT INTO silver_news (
+        event_id, source, url, title, body, published_at, collected_at,
+        content_hash, language, entities, sentiment, classification
+    ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+    ON CONFLICT (event_id) DO UPDATE SET
+        source = EXCLUDED.source,
+        url = EXCLUDED.url,
+        title = EXCLUDED.title,
+        body = EXCLUDED.body,
+        published_at = EXCLUDED.published_at,
+        collected_at = EXCLUDED.collected_at,
+        content_hash = EXCLUDED.content_hash,
+        language = EXCLUDED.language,
+        entities = EXCLUDED.entities,
+        sentiment = EXCLUDED.sentiment,
+        classification = EXCLUDED.classification
+    """
+    params = []
+    for row in rows:
+        params.append((
+            row.get("event_id"), row.get("source"), row.get("url"), row.get("title"), row.get("body"),
+            row.get("published_at"), row.get("collected_at"), row.get("content_hash"), row.get("language"),
+            _json.dumps(row.get("entities") or []),
+            _json.dumps(row.get("sentiment") or {}),
+            _json.dumps(row.get("classification") or {}),
+        ))
+    return executemany(sql, params)
+
+
+def fetch_gold_correlations(event_id: str | None = None) -> list[dict[str, Any]]:
+    """Read Gold correlation rows from PostgreSQL."""
+    sql = """
+    SELECT event_id, ticker, published_at, url, title, event_type,
+           sentiment_label, sentiment_score, ret_5m, ret_1h, ret_1d,
+           relevance_score, score_components, warning
+    FROM gold_correlations
+    """
+    params: list[Any] = []
+    if event_id:
+        sql += " WHERE event_id = %s"
+        params.append(event_id)
+    sql += " ORDER BY published_at DESC, event_id, ticker"
+    rows = query(sql, tuple(params))
+    normalized = []
+    for row in rows:
+        item = dict(row)
+        ts = item.get("published_at")
+        if hasattr(ts, "isoformat"):
+            iso = ts.isoformat()
+            item["published_at"] = iso[:-6] + "Z" if iso.endswith("+00:00") else iso
+        sentiment = {"label": item.pop("sentiment_label", None), "score": item.pop("sentiment_score", None)}
+        if sentiment["score"] is not None:
+            sentiment["score"] = float(sentiment["score"])
+        returns = {"5m": item.pop("ret_5m", None), "1h": item.pop("ret_1h", None), "1d": item.pop("ret_1d", None)}
+        for key, value in list(returns.items()):
+            returns[key] = float(value) if value is not None else None
+        components = item.get("score_components")
+        if isinstance(components, str):
+            try:
+                import json as _json
+                components = _json.loads(components)
+            except Exception:
+                components = {}
+        if item.get("relevance_score") is not None:
+            item["score"] = float(item.pop("relevance_score"))
+        item["sentiment"] = sentiment
+        item["returns"] = returns
+        item["score_components"] = components or {}
+        normalized.append(item)
+    return normalized
+
+
+def fetch_silver_news(event_id: str | None = None) -> list[dict[str, Any]]:
+    """Read Silver news rows from PostgreSQL."""
+    sql = """
+    SELECT event_id, source, url, title, body, published_at, collected_at,
+           content_hash, language, entities, sentiment, classification
+    FROM silver_news
+    """
+    params: list[Any] = []
+    if event_id:
+        sql += " WHERE event_id = %s"
+        params.append(event_id)
+    sql += " ORDER BY published_at DESC, event_id"
+    rows = query(sql, tuple(params))
+    normalized = []
+    for row in rows:
+        item = dict(row)
+        for ts_field in ("published_at", "collected_at"):
+            ts = item.get(ts_field)
+            if hasattr(ts, "isoformat"):
+                iso = ts.isoformat()
+                item[ts_field] = iso[:-6] + "Z" if iso.endswith("+00:00") else iso
+        for json_field in ("entities", "sentiment", "classification"):
+            value = item.get(json_field)
+            if isinstance(value, str):
+                try:
+                    import json as _json
+                    value = _json.loads(value)
+                except Exception:
+                    value = [] if json_field == "entities" else {}
+            item[json_field] = value if value is not None else ([] if json_field == "entities" else {})
+        normalized.append(item)
+    return normalized
+
+
 def fetch_serving_counts() -> dict[str, int]:
     """Return serving table counts from PostgreSQL."""
     counts = {"silver_news": 0, "silver_market": 0, "gold_correlations": 0}
+    news = query("SELECT COUNT(*) AS n FROM silver_news")
     market = query("SELECT COUNT(*) AS n FROM market_prices")
     gold = query("SELECT COUNT(*) AS n FROM gold_correlations")
+    if news:
+        counts["silver_news"] = int(news[0].get("n", 0) or 0)
     if market:
         counts["silver_market"] = int(market[0].get("n", 0) or 0)
     if gold:

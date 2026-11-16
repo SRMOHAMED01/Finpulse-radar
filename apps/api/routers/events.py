@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException, Query
 
-from apps.api.repository import read_table
+from apps.api.repository import get_correlations, get_event as get_event_record, get_news
 
 router = APIRouter(prefix="/events", tags=["events"])
 
@@ -12,8 +12,8 @@ def list_events(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ):
-    articles = read_table("silver", "news.jsonl")
-    correlations = read_table("gold", "news_market_correlation.jsonl")
+    articles = get_news()
+    correlations = get_correlations()
     by_event: dict[str, list[dict]] = {}
     for correlation in correlations:
         by_event.setdefault(correlation["event_id"], []).append(correlation)
@@ -31,8 +31,8 @@ def list_events(
 
 @router.get("/{event_id}")
 def get_event(event_id: str):
-    article = next((a for a in read_table("silver", "news.jsonl") if a.get("event_id") == event_id), None)
+    article = get_event_record(event_id)
     if article is None:
         raise HTTPException(status_code=404, detail="Event not found")
-    correlations = [c for c in read_table("gold", "news_market_correlation.jsonl") if c.get("event_id") == event_id]
+    correlations = get_correlations(event_id=event_id)
     return {**article, "correlations": correlations, "warning": "Temporal association is not evidence of causation."}
