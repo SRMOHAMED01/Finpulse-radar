@@ -31,7 +31,7 @@
     <div class="card"><div class="label">Silver News</div><div id="newsCount" class="value">-</div></div>
     <div class="card"><div class="label">Silver Prices</div><div id="priceCount" class="value">-</div></div>
     <div class="card"><div class="label">Gold Correlations</div><div id="goldCount" class="value">-</div></div>
-    <div class="card"><div class="label">Tickers</div><div id="tickers" class="value" style="font-size:16px">-</div></div>
+    <div class="card"><div class="label">Tickers / Backend</div><div id="tickers" class="value" style="font-size:14px">-</div><div id="backend" class="muted" style="margin-top:4px">-</div></div>
   </div>
 
   <div class="controls">
@@ -68,6 +68,7 @@ async function loadStats() {
   document.getElementById('priceCount').textContent = stats.tables?.silver_market ?? 0;
   document.getElementById('goldCount').textContent = stats.tables?.gold_correlations ?? 0;
   document.getElementById('tickers').textContent = (stats.tickers || []).join(', ') || '-';
+  document.getElementById('backend').textContent = `Read backend: ${stats.read_backend || 'jsonl'}`;
   document.getElementById('status').textContent = JSON.stringify(stats, null, 2);
 }
 
