@@ -57,6 +57,34 @@ def get_prices(ticker: str, start: str | None = None, end: str | None = None) ->
             logger.warning("PostgreSQL price read failed, falling back to JSONL: %s", exc)
     return _jsonl_prices(ticker, start=start, end=end)
 
+def ingest_price(record: dict[str, Any]) -> None:
+    """Append or replace one market candle in JSONL or PostgreSQL."""
+    if read_backend() == "postgres":
+        try:
+            from apps.api.db import upsert_market_prices
+
+            upsert_market_prices([record])
+            return
+        except Exception as exc:
+            logger.warning("PostgreSQL price ingest failed, falling back to JSONL: %s", exc)
+
+    path = lakehouse_root() / "silver" / "market_prices.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    key = (
+        str(record["ticker"]).upper(),
+        str(record["ts"]),
+        str(record.get("source", "synthetic-demo")),
+    )
+    rows = read_table("silver", "market_prices.jsonl")
+    rows = [row for row in rows if (
+        str(row.get("ticker", "")).upper(),
+        str(row.get("ts", "")),
+        str(row.get("source", "synthetic-demo")),
+    ) != key]
+    rows.append(record)
+    rows.sort(key=lambda row: (str(row.get("ticker", "")), str(row.get("ts", "")), str(row.get("source", ""))))
+    path.write_text("".join(json.dumps(row, separators=(",", ":")) + "\n" for row in rows), encoding="utf-8")
+
 
 def _jsonl_correlations(event_id: str | None = None) -> list[dict[str, Any]]:
     rows = read_table("gold", "news_market_correlation.jsonl")

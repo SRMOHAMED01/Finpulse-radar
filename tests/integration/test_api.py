@@ -50,3 +50,34 @@ def test_serving_endpoints_read_pipeline_tables(tmp_path, monkeypatch):
     assert stats.json()["read_backend"] == "jsonl"
     assert "AAPL" in stats.json()["tickers"]
     assert client.get("/events/missing").status_code == 404
+
+
+def test_price_ingestion_deduplicates_and_validates(tmp_path, monkeypatch):
+    monkeypatch.setattr(repository, "lakehouse_root", lambda: tmp_path)
+
+    client = TestClient(app)
+    payload = {
+        "ticker": " aapl ",
+        "ts": "2026-10-29T14:00:00Z",
+        "open": 100,
+        "high": 102,
+        "low": 99,
+        "close": 101,
+        "volume": 1000,
+        "source": "test",
+    }
+
+    first = client.post("/prices", json=payload)
+    second = client.post("/prices", json=payload)
+
+    assert first.status_code == 201
+    assert second.status_code == 201
+    assert first.json()["record"]["ticker"] == "AAPL"
+
+    rows = repository.read_table("silver", "market_prices.jsonl")
+    assert len(rows) == 1
+    assert rows[0]["ticker"] == "AAPL"
+
+    invalid = dict(payload, high=98)
+    response = client.post("/prices", json=invalid)
+    assert response.status_code == 422
