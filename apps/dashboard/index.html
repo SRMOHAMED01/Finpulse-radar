@@ -1,116 +1,211 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>FinPulse Radar Dashboard</title>
+  <meta name="theme-color" content="#0b1220" />
+  <title>FinPulse Radar — Market Intelligence</title>
   <style>
-    body { font-family: Arial, sans-serif; margin: 20px; color: #1b2430; background: #f7f9fc; }
-    h1 { margin-bottom: 4px; }
-    .warn { background: #fff4e5; border: 1px solid #f0c36d; padding: 10px 12px; border-radius: 6px; margin: 12px 0 18px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 18px; }
-    .card { background: #fff; border: 1px solid #d9e1ec; border-radius: 8px; padding: 12px; }
-    .label { font-size: 12px; color: #5a6b80; text-transform: uppercase; }
-    .value { font-size: 24px; font-weight: 700; margin-top: 4px; }
-    .controls { margin: 12px 0; display: flex; gap: 8px; flex-wrap: wrap; }
-    input, button { padding: 8px 10px; border: 1px solid #c6d2e1; border-radius: 6px; }
-    button { background: #16324f; color: #fff; cursor: pointer; }
-    table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #d9e1ec; }
-    th, td { padding: 8px; border-bottom: 1px solid #edf2f7; text-align: left; font-size: 13px; vertical-align: top; }
-    th { background: #f0f4fa; }
-    .muted { color: #66788a; font-size: 13px; }
-    pre { white-space: pre-wrap; word-break: break-word; margin: 0; }
+    :root { color-scheme: dark; --bg:#0b1220; --panel:#111b2d; --panel-2:#152238; --line:#24334b; --text:#edf3fc; --muted:#91a2ba; --cyan:#55d6c2; --blue:#78a9ff; --amber:#f5c46b; --red:#ff7f8a; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:radial-gradient(ellipse at 82% -10%,#1d3554 0,transparent 36%),var(--bg); color:var(--text); font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
+    .shell { max-width:1440px; margin:auto; padding:28px 34px 48px; }
+    header { display:flex; align-items:center; justify-content:space-between; gap:20px; margin-bottom:24px; }
+    .brand { display:flex; align-items:center; gap:13px; }
+    .mark { width:42px; height:42px; display:grid; place-items:center; border-radius:13px; color:#071520; font-size:22px; font-weight:900; background:linear-gradient(145deg,var(--cyan),#57a5ed); box-shadow:0 8px 26px #55d6c233; }
+    h1 { margin:0; font-size:20px; letter-spacing:-.4px; } .sub { margin:2px 0 0; color:var(--muted); font-size:12px; }
+    .live { display:flex; align-items:center; gap:8px; color:#b6c8dd; font-size:12px; } .dot { width:8px; height:8px; border-radius:50%; background:var(--cyan); box-shadow:0 0 10px #55d6c2aa; }
+    .warning { padding:12px 15px; border:1px solid #6b5730; border-radius:10px; background:#322a1b99; color:#f3d9a2; margin-bottom:20px; }
+    .toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px; }
+    select,input,button { height:38px; border:1px solid var(--line); border-radius:8px; background:#101a2b; color:var(--text); padding:0 12px; font:inherit; }
+    select { min-width:140px; } input { min-width:220px; flex:1; } input::placeholder { color:#71839e; }
+    button { cursor:pointer; padding:0 16px; background:#1b3652; border-color:#315476; font-weight:650; transition:.15s; } button:hover { background:#234969; } button:disabled { opacity:.6; cursor:wait; }
+    .grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:13px; margin-bottom:16px; }
+    .panel,.metric { background:linear-gradient(145deg,#121d30ee,#101929ee); border:1px solid var(--line); border-radius:12px; }
+    .metric { padding:17px 18px; min-height:104px; } .metric-label { color:var(--muted); text-transform:uppercase; font-size:10px; letter-spacing:1.05px; font-weight:700; }
+    .metric-value { font-size:26px; letter-spacing:-.7px; line-height:1.25; font-weight:750; margin-top:10px; } .metric-note { color:var(--muted); font-size:11px; margin-top:3px; }
+    .content { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(300px,.85fr); gap:14px; align-items:start; }
+    .panel { overflow:hidden; } .panel-head { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:16px 18px; border-bottom:1px solid var(--line); }
+    h2 { font-size:14px; margin:0; letter-spacing:.1px; } .eyebrow { color:var(--muted); font-size:11px; margin-top:3px; }
+    .badge { display:inline-flex; align-items:center; border-radius:20px; padding:3px 8px; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.4px; background:#22334b; color:#c5d6eb; }
+    .table-wrap { overflow:auto; } table { width:100%; min-width:680px; border-collapse:collapse; text-align:left; } th { padding:10px 14px; color:#8fa2bb; text-transform:uppercase; letter-spacing:.75px; font-size:9px; font-weight:700; background:#0f1929; }
+    td { padding:12px 14px; border-top:1px solid #1d2b40; vertical-align:top; font-size:12px; } .title { color:#e4edf9; font-weight:650; max-width:300px; } .date { white-space:nowrap; color:#9aabc1; font-size:11px; } .muted { color:var(--muted); }
+    .positive { color:var(--cyan); } .negative { color:var(--red); } .neutral { color:var(--amber); } .score { color:#c5d6eb; font-variant-numeric:tabular-nums; }
+    .returns { display:flex; gap:8px; flex-wrap:wrap; color:#aebdd0; font-size:10px; margin-top:5px; }
+    .chart-panel { margin-bottom:14px; } .chart-area { padding:12px 16px 14px; } .chart-meta { display:flex; align-items:baseline; gap:8px; } .chart-price { font-size:21px; font-weight:750; } .chart-label { color:var(--muted); font-size:11px; }
+    #priceChart { display:block; width:100%; height:174px; margin-top:8px; overflow:visible; } .empty { color:var(--muted); padding:28px 16px; text-align:center; }
+    .quality { padding:16px 18px; } .quality-row { display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid #1d2b40; color:#aebdd0; font-size:12px; } .quality-row:last-child { border-bottom:0; } .quality-row strong { color:var(--text); font-weight:650; }
+    .status { color:var(--muted); font-size:11px; } .status.error { color:var(--red); } footer { text-align:center; padding-top:20px; color:#71839e; font-size:11px; }
+    @media (max-width:900px) { .content { grid-template-columns:1fr; } .grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    @media (max-width:560px) { .shell { padding:20px 14px 36px; } header { align-items:flex-start; } .live { font-size:0; } .grid { gap:8px; } .metric { padding:13px; min-height:92px; } .metric-value { font-size:22px; } select,input { width:100%; } input { flex:auto; } .toolbar button { flex:1; } }
   </style>
 </head>
 <body>
-  <h1>FinPulse Radar</h1>
-  <div class="muted">Local read-only dashboard (demo/MVP). Data source: FastAPI + local lakehouse.</div>
-  <div class="warn"><strong>Warning:</strong> Temporal association is not evidence of causation. Outputs are exploratory signals, not investment advice.</div>
-
-  <div class="grid">
-    <div class="card"><div class="label">Silver News</div><div id="newsCount" class="value">-</div></div>
-    <div class="card"><div class="label">Silver Prices</div><div id="priceCount" class="value">-</div></div>
-    <div class="card"><div class="label">Gold Correlations</div><div id="goldCount" class="value">-</div></div>
-    <div class="card"><div class="label">Tickers / Backend</div><div id="tickers" class="value" style="font-size:14px">-</div><div id="backend" class="muted" style="margin-top:4px">-</div></div>
-  </div>
-
-  <div class="controls">
-    <input id="ticker" placeholder="Ticker (e.g. AAPL)" />
-    <input id="query" placeholder="Search text (optional)" />
-    <button onclick="loadAll()">Refresh</button>
-  </div>
-
-  <h3>Recent Events</h3>
-  <table>
-    <thead><tr><th>Published</th><th>Ticker(s)</th><th>Title</th><th>Sentiment</th><th>Event</th><th>Correlations</th></tr></thead>
-    <tbody id="eventsBody"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
-  </table>
-
-  <h3 style="margin-top:18px">API Status</h3>
-  <pre id="status" class="card muted">Loading…</pre>
-
+  <main class="shell">
+    <header>
+      <div class="brand"><div class="mark" aria-hidden="true">↗</div><div><h1>FinPulse Radar</h1><p class="sub">Financial news · market signals · local intelligence</p></div></div>
+      <div class="live"><span class="dot" aria-hidden="true"></span><span id="connection">Connecting to local API</span></div>
+    </header>
+    <div class="warning"><strong>Research use only.</strong> Temporal association is not evidence of causation. Signals are exploratory and are not investment advice.</div>
+    <section class="toolbar" aria-label="Dashboard filters">
+      <select id="tickerFilter" aria-label="Filter by ticker"><option value="">All tickers</option></select>
+      <input id="searchInput" type="search" placeholder="Search news headlines…" aria-label="Search news headlines" />
+      <button id="refreshButton" type="button">Refresh data</button>
+    </section>
+    <section class="grid" aria-label="Lakehouse overview">
+      <article class="metric"><div class="metric-label">Silver · News</div><div class="metric-value" id="newsCount">—</div><div class="metric-note">Enriched articles</div></article>
+      <article class="metric"><div class="metric-label">Silver · Market</div><div class="metric-value" id="priceCount">—</div><div class="metric-note">Price observations</div></article>
+      <article class="metric"><div class="metric-label">Gold · Signals</div><div class="metric-value" id="goldCount">—</div><div class="metric-note">News / market associations</div></article>
+      <article class="metric"><div class="metric-label">Coverage</div><div class="metric-value" id="tickerCount">—</div><div class="metric-note" id="backendLabel">Tickers in current dataset</div></article>
+    </section>
+    <section class="content">
+      <article class="panel">
+        <div class="panel-head"><div><h2>Latest market events</h2><div class="eyebrow">News enriched with ticker, sentiment and available returns</div></div><span class="badge" id="eventTotal">0 events</span></div>
+        <div class="table-wrap"><table><thead><tr><th>Published</th><th>Company / ticker</th><th>Event &amp; sentiment</th><th>Signal</th></tr></thead><tbody id="eventsBody"><tr><td colspan="4" class="empty">Loading local lakehouse…</td></tr></tbody></table></div>
+      </article>
+      <div>
+        <article class="panel chart-panel">
+          <div class="panel-head"><div><h2 id="chartTitle">Price activity</h2><div class="eyebrow">Latest available observations</div></div><span class="badge" id="chartTicker">—</span></div>
+          <div class="chart-area"><div class="chart-meta"><span class="chart-price" id="latestPrice">—</span><span class="chart-label" id="latestPriceDate">Select a ticker</span></div><svg id="priceChart" viewBox="0 0 500 174" role="img" aria-label="Closing price chart"></svg><div id="chartEmpty" class="empty">Choose a ticker with available market data.</div></div>
+        </article>
+        <article class="panel">
+          <div class="panel-head"><div><h2>Data quality &amp; source</h2><div class="eyebrow">Serving layer status</div></div><span class="badge" id="healthBadge">Checking</span></div>
+          <div class="quality"><div class="quality-row"><span>Read backend</span><strong id="backendValue">—</strong></div><div class="quality-row"><span>Lakehouse path</span><strong id="lakehousePath">—</strong></div><div class="quality-row"><span>Market tickers</span><strong id="tickerList">—</strong></div><div class="quality-row"><span>Data note</span><strong>Demo may be synthetic</strong></div><div class="quality-row"><span>Refresh status</span><strong class="status" id="refreshStatus">Waiting for API</strong></div></div>
+        </article>
+      </div>
+    </section>
+    <footer>FinPulse Radar · Local, read-only research dashboard · Demo data is not market evidence</footer>
+  </main>
 <script>
 const apiBase = location.origin;
+const $ = (id) => document.getElementById(id);
+const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
 async function fetchJson(path) {
-  const res = await fetch(apiBase + path);
-  if (!res.ok) throw new Error(path + ' -> ' + res.status);
-  return res.json();
+  const response = await fetch(apiBase + path);
+  if (!response.ok) throw new Error(`${path} returned ${response.status}`);
+  return response.json();
 }
 
-function esc(s) {
-  return String(s ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;','\'':'&#39;'}[c]));
+function formatDate(value) {
+  if (!value) return '—';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString([], {dateStyle:'medium', timeStyle:'short'});
 }
 
-async function loadStats() {
-  const stats = await fetchJson('/stats');
-  document.getElementById('newsCount').textContent = stats.tables?.silver_news ?? 0;
-  document.getElementById('priceCount').textContent = stats.tables?.silver_market ?? 0;
-  document.getElementById('goldCount').textContent = stats.tables?.gold_correlations ?? 0;
-  document.getElementById('tickers').textContent = (stats.tickers || []).join(', ') || '-';
-  document.getElementById('backend').textContent = `Read backend: ${stats.read_backend || 'jsonl'}`;
-  document.getElementById('status').textContent = JSON.stringify(stats, null, 2);
+function renderEvents(items) {
+  $('eventTotal').textContent = `${items.length} event${items.length === 1 ? '' : 's'}`;
+  if (!items.length) {
+    $('eventsBody').innerHTML = '<tr><td colspan="4" class="empty">No events found for these filters.</td></tr>';
+    return;
+  }
+  $('eventsBody').innerHTML = items.map((item) => {
+    const entities = (item.entities || []).map((entity) => entity.ticker).filter(Boolean);
+    const correlations = item.correlations || [];
+    const sentiment = item.sentiment?.label || 'unknown';
+    const sentimentClass = ['positive','negative','neutral'].includes(sentiment.toLowerCase()) ? sentiment.toLowerCase() : '';
+    const summary = correlations.map((correlation) => {
+      const returns = correlation.returns || {};
+      const windows = ['5m','1h','1d'].filter((key) => returns[key] !== undefined).map((key) => `${key} ${Number(returns[key] * 100).toFixed(2)}%`).join(' · ');
+      return `<span>${esc(correlation.ticker)} score ${esc(correlation.score ?? '—')}${windows ? ` <span class="muted">(${esc(windows)})</span>` : ''}</span>`;
+    }).join('') || '<span class="muted">No matched market signal</span>';
+    return `<tr><td class="date">${esc(formatDate(item.published_at))}</td><td><strong>${esc(entities.join(', ') || '—')}</strong><div class="muted">${esc(item.source || '')}</div></td><td><div class="title">${esc(item.title || 'Untitled article')}</div><div class="muted">${esc(item.classification?.event_type || 'unclassified')} · <span class="${sentimentClass}">${esc(sentiment)}</span></div></td><td class="score">${summary}</td></tr>`;
+  }).join('');
 }
 
 async function loadEvents() {
-  const ticker = document.getElementById('ticker').value.trim();
-  const q = document.getElementById('query').value.trim();
-  let data;
-  if (q) {
-    const params = new URLSearchParams({ q, limit: '20' });
-    if (ticker) params.set('ticker', ticker);
-    data = await fetchJson('/search?' + params.toString());
-    data.items = data.hits || [];
-  } else {
-    const params = new URLSearchParams({ limit: '20' });
-    if (ticker) params.set('ticker', ticker);
-    data = await fetchJson('/events?' + params.toString());
+  const ticker = $('tickerFilter').value.trim();
+  const query = $('searchInput').value.trim();
+  const params = new URLSearchParams({limit:'30'});
+  if (ticker) params.set('ticker', ticker);
+  if (query) {
+    params.set('q', query);
+    const data = await fetchJson('/search?' + params.toString());
+    renderEvents(data.hits || []);
+    return;
   }
-  const rows = (data.items || []).map(item => {
-    const tickers = (item.entities || []).map(e => e.ticker).filter(Boolean).join(', ') || '-';
-    const corr = (item.correlations || []).map(c => `${c.ticker}:${(c.score ?? '-')}`).join(', ') || '-';
-    return `<tr>
-      <td>${esc(item.published_at || '-')}</td>
-      <td>${esc(tickers)}</td>
-      <td>${esc(item.title || '-')}</td>
-      <td>${esc(item.sentiment?.label || '-')} (${esc(item.sentiment?.score ?? '-')})</td>
-      <td>${esc(item.classification?.event_type || '-')}</td>
-      <td>${esc(corr)}</td>
-    </tr>`;
-  }).join('');
-  document.getElementById('eventsBody').innerHTML = rows || '<tr><td colspan="6" class="muted">No events found.</td></tr>';
+  const data = await fetchJson('/events?' + params.toString());
+  renderEvents(data.items || []);
 }
 
-async function loadAll() {
+function renderPrices(ticker, candles) {
+  $('chartTicker').textContent = ticker || '—';
+  $('chartTitle').textContent = ticker ? `${ticker} price activity` : 'Price activity';
+  const svg = $('priceChart');
+  svg.innerHTML = '';
+  if (!candles.length) {
+    $('latestPrice').textContent = '—';
+    $('latestPriceDate').textContent = 'No market observations';
+    $('chartEmpty').hidden = false;
+    return;
+  }
+  $('chartEmpty').hidden = true;
+  const values = candles.map((row) => Number(row.close)).filter(Number.isFinite);
+  if (!values.length) { $('chartEmpty').hidden = false; return; }
+  const min = Math.min(...values), max = Math.max(...values), span = max - min || Math.abs(max) * .02 || 1;
+  const points = values.map((value, index) => `${18 + index * (464 / Math.max(values.length - 1, 1))},${148 - ((value - min) / span) * 124}`);
+  const latest = candles[candles.length - 1];
+  $('latestPrice').textContent = Number(latest.close).toLocaleString(undefined, {style:'currency', currency:latest.currency || 'USD', maximumFractionDigits:2});
+  $('latestPriceDate').textContent = formatDate(latest.ts);
+  const ns = 'http://www.w3.org/2000/svg';
+  for (let i = 0; i < 3; i++) {
+    const line = document.createElementNS(ns, 'line');
+    line.setAttribute('x1','18'); line.setAttribute('x2','482'); line.setAttribute('y1',String(24 + i * 62)); line.setAttribute('y2',String(24 + i * 62)); line.setAttribute('stroke','#24334b'); line.setAttribute('stroke-dasharray','3 5'); svg.appendChild(line);
+  }
+  const area = document.createElementNS(ns, 'polygon');
+  area.setAttribute('points', `18,160 ${points.join(' ')} 482,160`); area.setAttribute('fill','url(#chartFill)');
+  const defs = document.createElementNS(ns, 'defs');
+  defs.innerHTML = '<linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#55d6c2" stop-opacity=".28"/><stop offset="100%" stop-color="#55d6c2" stop-opacity="0"/></linearGradient>';
+  svg.appendChild(defs); svg.appendChild(area);
+  const polyline = document.createElementNS(ns, 'polyline');
+  polyline.setAttribute('points', points.join(' ')); polyline.setAttribute('fill','none'); polyline.setAttribute('stroke','#55d6c2'); polyline.setAttribute('stroke-width','3'); polyline.setAttribute('stroke-linecap','round'); polyline.setAttribute('stroke-linejoin','round'); svg.appendChild(polyline);
+  const circle = document.createElementNS(ns, 'circle');
+  const [cx, cy] = points[points.length - 1].split(','); circle.setAttribute('cx',cx); circle.setAttribute('cy',cy); circle.setAttribute('r','4.5'); circle.setAttribute('fill','#55d6c2'); circle.setAttribute('stroke','#0b1220'); circle.setAttribute('stroke-width','2'); svg.appendChild(circle);
+}
+
+async function loadPrices() {
+  const ticker = $('tickerFilter').value.trim();
+  if (!ticker) { renderPrices('', []); return; }
+  const result = await fetchJson(`/prices/${encodeURIComponent(ticker)}`);
+  renderPrices(ticker, result.candles || []);
+}
+
+async function refresh() {
+  const button = $('refreshButton');
+  button.disabled = true;
+  $('refreshStatus').textContent = 'Refreshing…';
   try {
-    await Promise.all([loadStats(), loadEvents()]);
-  } catch (err) {
-    document.getElementById('status').textContent = 'Error: ' + err.message + '\nMake sure API is running and CORS allows this origin.';
-    document.getElementById('eventsBody').innerHTML = '<tr><td colspan="6" class="muted">Failed to load data.</td></tr>';
-  }
+    const [stats] = await Promise.all([fetchJson('/stats'), loadEvents()]);
+    $('newsCount').textContent = Number(stats.tables?.silver_news || 0).toLocaleString();
+    $('priceCount').textContent = Number(stats.tables?.silver_market || 0).toLocaleString();
+    $('goldCount').textContent = Number(stats.tables?.gold_correlations || 0).toLocaleString();
+    $('tickerCount').textContent = (stats.tickers || []).length.toLocaleString();
+    $('tickerList').textContent = (stats.tickers || []).join(', ') || 'None';
+    $('backendValue').textContent = stats.read_backend || 'jsonl';
+    $('backendLabel').textContent = `Read backend: ${stats.read_backend || 'jsonl'}`;
+    $('lakehousePath').textContent = stats.lakehouse_path || '—';
+    const select = $('tickerFilter');
+    const selected = select.value;
+    select.innerHTML = '<option value="">All tickers</option>' + (stats.tickers || []).map((ticker) => `<option value="${esc(ticker)}">${esc(ticker)}</option>`).join('');
+    if ((stats.tickers || []).includes(selected)) select.value = selected;
+    await loadPrices();
+    $('connection').textContent = 'Local API connected';
+    $('healthBadge').textContent = 'Online'; $('healthBadge').style.color = 'var(--cyan)';
+    $('refreshStatus').textContent = `Updated ${new Date().toLocaleTimeString()}`;
+    $('refreshStatus').className = 'status';
+  } catch (error) {
+    $('connection').textContent = 'API unavailable';
+    $('healthBadge').textContent = 'Offline'; $('healthBadge').style.color = 'var(--red)';
+    $('refreshStatus').textContent = error.message; $('refreshStatus').className = 'status error';
+    if (!$('eventsBody').querySelector('.title')) $('eventsBody').innerHTML = '<tr><td colspan="4" class="empty">Could not load data. Start the FastAPI service, then refresh.</td></tr>';
+  } finally { button.disabled = false; }
 }
 
-loadAll();
+$('refreshButton').addEventListener('click', refresh);
+$('tickerFilter').addEventListener('change', () => { loadEvents().catch((error) => $('refreshStatus').textContent = error.message); loadPrices().catch((error) => $('refreshStatus').textContent = error.message); });
+let searchTimer;
+$('searchInput').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => loadEvents().catch((error) => $('refreshStatus').textContent = error.message), 250); });
+refresh();
 </script>
 </body>
 </html>

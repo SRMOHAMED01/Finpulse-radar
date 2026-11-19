@@ -36,4 +36,4 @@ Tables are read from local JSONL under `LAKEHOUSE_PATH` (default `data/lakehouse
 
 ## Current scope and known limitations
 
-The local JSON pipeline, rule-based enrichment, correlation output, and read API form the runnable MVP. Kafka producer/topic utilities exist but are not yet wired into the local processor. Spark/Delta jobs, OpenSearch, PostgreSQL persistence, live-source reliability, a production NLP model, Azure deployment, Airflow execution, and a dashboard are not complete. Market/news demo data is synthetic; it must not be interpreted as real market evidence. See `docs/ROADMAP.md` for remaining milestones.
+The local JSON pipeline, rule-based enrichment, correlation output, read API, and first local read-only dashboard form the runnable MVP. Kafka producer/topic utilities exist but are not yet wired into the local processor. Spark/Delta jobs, OpenSearch, PostgreSQL persistence, live-source reliability, a production NLP model, Azure deployment, Airflow execution, and a production-grade dashboard are not complete. Market/news demo data is synthetic; it must not be interpreted as real market evidence. See `docs/ROADMAP.md` for remaining milestones.
