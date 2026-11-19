@@ -9,9 +9,13 @@ from __future__ import annotations
 
 import argparse
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from processing.spark_jobs.common import get_spark, kafka_bootstrap_servers, lakehouse_path
+from processing.spark_jobs.common import (
+    get_spark,
+    kafka_bootstrap_servers,
+    lakehouse_path,
+)
 
 
 def _bronze_schema(topic: str):
@@ -33,7 +37,7 @@ def _bronze_schema(topic: str):
 def run(topic: str = "news.raw", mode: str = "batch", starting_offsets: str = "earliest") -> dict:
     spark = get_spark(f"finpulse-bronze-{topic.replace('.', '-')}")
     bootstrap = kafka_bootstrap_servers()
-    ingested_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    ingested_at = datetime.now(UTC).isoformat().replace("+00:00", "Z")
     output_path = lakehouse_path("bronze", topic.replace(".", "_"))
 
     reader = (

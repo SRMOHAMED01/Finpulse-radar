@@ -40,7 +40,7 @@ def run() -> dict:
     output_path = lakehouse_path("silver", "news")
     try:
         bronze_df = spark.read.format("delta").load(bronze_path)
-    except Exception:
+    except (RuntimeError, OSError):
         spark.stop()
         return {"rows_written": 0, "output": output_path, "status": "bronze_table_missing"}
 

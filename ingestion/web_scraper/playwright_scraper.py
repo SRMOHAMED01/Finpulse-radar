@@ -8,7 +8,8 @@ import logging
 from datetime import datetime
 from urllib.parse import urlsplit
 
-from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+from playwright.sync_api import sync_playwright
 
 from ingestion.common.ids import (
     make_content_hash,

@@ -2,18 +2,20 @@
 
 from __future__ import annotations
 
+import importlib.util
 import logging
 import os
+from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Any, Generator
+from typing import Any
 
-try:
+PSYCOPG2_AVAILABLE = importlib.util.find_spec("psycopg2") is not None
+if PSYCOPG2_AVAILABLE:
     import psycopg2
     from psycopg2 import pool
     from psycopg2.extras import RealDictCursor
-    PSYCOPG2_AVAILABLE = True
-except ImportError:
-    PSYCOPG2_AVAILABLE = False
+else:
+    psycopg2 = None
     pool = None
     RealDictCursor = None
 
@@ -59,32 +61,29 @@ def get_connection() -> Generator[Any, None, None]:
 
 def query(sql: str, params: tuple | list | dict = ()) -> list[dict[str, Any]]:
     """Execute a parameterized read query and return records as dictionaries."""
-    with get_connection() as conn:
-        with conn.cursor(cursor_factory=RealDictCursor) as cursor:
-            cursor.execute(sql, params)
-            if cursor.description is not None:
-                return cursor.fetchall()
-            return []
+    with get_connection() as conn, conn.cursor(cursor_factory=RealDictCursor) as cursor:
+        cursor.execute(sql, params)
+        if cursor.description is not None:
+            return cursor.fetchall()
+        return []
 
 
 def execute(sql: str, params: tuple | list | dict = ()) -> int:
     """Execute a parameterized DML/DDL statement and commit the transaction."""
-    with get_connection() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute(sql, params)
-            conn.commit()
-            return cursor.rowcount
+    with get_connection() as conn, conn.cursor() as cursor:
+        cursor.execute(sql, params)
+        conn.commit()
+        return cursor.rowcount
 
 
 def executemany(sql: str, params_seq: list[tuple | list | dict]) -> int:
     """Execute a parameterized statement for many rows and commit once."""
     if not params_seq:
         return 0
-    with get_connection() as conn:
-        with conn.cursor() as cursor:
-            cursor.executemany(sql, params_seq)
-            conn.commit()
-            return cursor.rowcount
+    with get_connection() as conn, conn.cursor() as cursor:
+        cursor.executemany(sql, params_seq)
+        conn.commit()
+        return cursor.rowcount
 
 
 def init_db() -> None:
@@ -315,7 +314,7 @@ def fetch_gold_correlations(event_id: str | None = None) -> list[dict[str, Any]]
             try:
                 import json as _json
                 components = _json.loads(components)
-            except Exception:
+            except (_json.JSONDecodeError, ValueError, TypeError):
                 components = {}
         if item.get("relevance_score") is not None:
             item["score"] = float(item.pop("relevance_score"))
@@ -353,7 +352,7 @@ def fetch_silver_news(event_id: str | None = None) -> list[dict[str, Any]]:
                 try:
                     import json as _json
                     value = _json.loads(value)
-                except Exception:
+                except (_json.JSONDecodeError, ValueError, TypeError):
                     value = [] if json_field == "entities" else {}
             item[json_field] = value if value is not None else ([] if json_field == "entities" else {})
         normalized.append(item)

@@ -12,7 +12,7 @@ try:
     from opensearchpy import OpenSearch
 
     OPENSEARCH_AVAILABLE = True
-except Exception:  # pragma: no cover - optional dependency/runtime
+except ImportError:  # pragma: no cover - optional dependency/runtime
     OpenSearch = None  # type: ignore
     OPENSEARCH_AVAILABLE = False
 

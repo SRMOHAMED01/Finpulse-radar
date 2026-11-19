@@ -1,7 +1,7 @@
 import pytest
 from jsonschema import ValidationError
 
-from ingestion.common.ids import make_event_id, make_content_hash, utc_now_iso
+from ingestion.common.ids import make_content_hash, make_event_id, utc_now_iso
 from streaming.schemas import load_schema, validate_payload
 
 

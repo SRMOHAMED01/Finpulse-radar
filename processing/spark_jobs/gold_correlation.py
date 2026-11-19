@@ -78,7 +78,7 @@ def run() -> dict:
     try:
         news_df = spark.read.format("delta").load(news_path)
         market_df = spark.read.format("delta").load(market_path)
-    except Exception:
+    except (RuntimeError, OSError):
         spark.stop()
         return {"rows_written": 0, "output": output_path, "status": "silver_tables_missing"}
 

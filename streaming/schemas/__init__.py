@@ -26,4 +26,4 @@ def validate_payload(payload: dict, topic: str) -> None:
     validate(instance=payload, schema=schema, format_checker=FormatChecker())
 
 
-__all__ = ["SCHEMA_FILES", "load_schema", "validate_payload", "ValidationError"]
+__all__ = ["SCHEMA_FILES", "ValidationError", "load_schema", "validate_payload"]

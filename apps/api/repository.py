@@ -53,7 +53,7 @@ def get_prices(ticker: str, start: str | None = None, end: str | None = None) ->
             from apps.api.db import fetch_market_prices
 
             return fetch_market_prices(ticker, start=start, end=end)
-        except Exception as exc:
+        except (RuntimeError, OSError, ImportError) as exc:
             logger.warning("PostgreSQL price read failed, falling back to JSONL: %s", exc)
     return _jsonl_prices(ticker, start=start, end=end)
 
@@ -65,7 +65,7 @@ def ingest_price(record: dict[str, Any]) -> None:
 
             upsert_market_prices([record])
             return
-        except Exception as exc:
+        except (RuntimeError, OSError, ImportError) as exc:
             logger.warning("PostgreSQL price ingest failed, falling back to JSONL: %s", exc)
 
     path = lakehouse_root() / "silver" / "market_prices.jsonl"
@@ -99,7 +99,7 @@ def get_correlations(event_id: str | None = None) -> list[dict[str, Any]]:
             from apps.api.db import fetch_gold_correlations
 
             return fetch_gold_correlations(event_id=event_id)
-        except Exception as exc:
+        except (RuntimeError, OSError, ImportError) as exc:
             logger.warning("PostgreSQL correlation read failed, falling back to JSONL: %s", exc)
     return _jsonl_correlations(event_id=event_id)
 
@@ -118,7 +118,7 @@ def get_news(event_id: str | None = None) -> list[dict[str, Any]]:
             from apps.api.db import fetch_silver_news
 
             return fetch_silver_news(event_id=event_id)
-        except Exception as exc:
+        except (RuntimeError, OSError, ImportError) as exc:
             logger.warning("PostgreSQL news read failed, falling back to JSONL: %s", exc)
     return _jsonl_news(event_id=event_id)
 
@@ -164,7 +164,7 @@ def table_stats() -> dict[str, Any]:
             for key in ("silver_news", "silver_market", "gold_correlations"):
                 if key in db_counts:
                     tables[key] = db_counts[key]
-        except Exception as exc:
+        except (RuntimeError, OSError, ImportError) as exc:
             logger.warning("PostgreSQL stats read failed, using available counts: %s", exc)
             backend = "jsonl"
     return {

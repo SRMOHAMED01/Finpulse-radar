@@ -1,6 +1,6 @@
-from processing.correlation_engine.windows import window_return
 from processing.correlation_engine.anomalies import zscore
 from processing.correlation_engine.scoring import relevance_score
+from processing.correlation_engine.windows import window_return
 
 
 def test_window_return():

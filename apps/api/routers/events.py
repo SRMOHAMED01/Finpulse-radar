@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException, Query
 
-from apps.api.repository import get_correlations, get_event as get_event_record, get_news
+from apps.api.repository import get_correlations, get_news
+from apps.api.repository import get_event as get_event_record
 
 router = APIRouter(prefix="/events", tags=["events"])
 

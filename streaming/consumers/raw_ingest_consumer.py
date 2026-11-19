@@ -11,8 +11,9 @@ import hashlib
 import json
 import logging
 import os
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 from confluent_kafka import Consumer, KafkaError
 
@@ -126,9 +127,9 @@ def consume_raw(
             except (ValidationError, ValueError, TypeError, json.JSONDecodeError) as exc:
                 stats["invalid"] += 1
                 logger.warning("Skipping invalid message on %s: %s", msg.topic(), exc)
-            except Exception as exc:
+            except Exception:
                 stats["errors"] += 1
-                logger.exception("Failed to ingest message on %s: %s", msg.topic(), exc)
+                logger.exception("Failed to ingest message on %s", msg.topic())
         if rebuild_pipeline and processed_since_build:
             run_pipeline(data_root)
     finally:

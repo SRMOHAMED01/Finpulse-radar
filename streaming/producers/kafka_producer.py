@@ -1,6 +1,6 @@
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from confluent_kafka import Producer
 from jsonschema import ValidationError
@@ -49,7 +49,7 @@ class EventProducer:
             "original_topic": original_topic,
             "payload": payload,
             "error_reason": reason,
-            "failed_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+            "failed_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
         }
         self.producer.produce(dlq_topic, key=None, value=json.dumps(dlq_msg), on_delivery=self._delivery)
         self.producer.poll(0)

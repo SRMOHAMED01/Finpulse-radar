@@ -6,7 +6,6 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from apps.api.repository import get_prices as get_prices_from_repo
 from apps.api.repository import ingest_price
 
-
 router = APIRouter(prefix="/prices", tags=["prices"])
 
 
@@ -30,7 +29,7 @@ class PriceIngestRequest(BaseModel):
     @classmethod
     def validate_timestamp(cls, value: str) -> str:
         try:
-            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            parsed = datetime.fromisoformat(value)
         except ValueError as exc:
             raise ValueError("ts must be an ISO 8601 timestamp") from exc
         if parsed.tzinfo is None:
@@ -47,7 +46,7 @@ class PriceIngestRequest(BaseModel):
 
 
 def _parse_timestamp(value: str) -> datetime:
-    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    parsed = datetime.fromisoformat(value)
     return parsed.replace(tzinfo=UTC) if parsed.tzinfo is None else parsed
 
 

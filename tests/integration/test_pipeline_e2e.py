@@ -1,10 +1,10 @@
-import json
 
 import pytest
 
 from apps.api.repository import read_table
 from processing.local_pipeline import run_pipeline
 from streaming.consumers.raw_ingest_consumer import ingest_record
+from streaming.schemas import ValidationError
 
 
 def _set_lakehouse(monkeypatch, root):
@@ -66,7 +66,7 @@ def test_local_e2e_nominal_duplicate_and_invalid(tmp_path, monkeypatch):
     # invalid message: schema/validation should reject before raw persistence/use
     bad = sample_news("evt-bad")
     bad.pop("event_id")
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         ingest_record("news.raw", bad, tmp_path)
     # pipeline outputs remain stable (no new silver news)
     assert run_pipeline(tmp_path)["silver_news"] == 1

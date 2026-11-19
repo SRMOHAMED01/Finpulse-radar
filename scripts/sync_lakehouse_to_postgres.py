@@ -6,7 +6,12 @@ import argparse
 import json
 import os
 
-from apps.api.db import init_db, upsert_gold_correlations, upsert_market_prices, upsert_silver_news
+from apps.api.db import (
+    init_db,
+    upsert_gold_correlations,
+    upsert_market_prices,
+    upsert_silver_news,
+)
 from apps.api.repository import lakehouse_root, read_table
 
 

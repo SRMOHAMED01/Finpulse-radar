@@ -3,7 +3,12 @@ import json
 
 import pytest
 
-from streaming.consumers.raw_ingest_consumer import ingest_record, save_market_raw, save_news_raw
+from streaming.consumers.raw_ingest_consumer import (
+    ingest_record,
+    save_market_raw,
+    save_news_raw,
+)
+from streaming.schemas import ValidationError
 
 
 def sample_news(event_id="evt1"):
@@ -64,5 +69,5 @@ def test_ingest_record_dispatches_and_rejects_dlq_topic(tmp_path):
 def test_ingest_record_rejects_invalid_payload(tmp_path):
     bad = sample_news("n2")
     bad["published_at"] = "not-a-date"
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         ingest_record("news.raw", bad, tmp_path)

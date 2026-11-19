@@ -22,7 +22,7 @@ def create_topics(bootstrap: str = "localhost:9092"):
         for t, f in futures.items():
             try:
                 f.result()
-            except Exception as e:
+            except (RuntimeError, OSError) as e:
                 print(f"topic {t}: {e}")
     print("topics ready:", TOPICS)
     return TOPICS

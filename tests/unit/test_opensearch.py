@@ -1,6 +1,6 @@
 ﻿from unittest.mock import MagicMock
 
-from apps.api.opensearch import get_news_index, to_news_document, index_news_documents
+from apps.api.opensearch import get_news_index, index_news_documents, to_news_document
 
 
 def sample_article():
@@ -33,7 +33,7 @@ def test_index_news_documents_indexes_by_event_id():
     count = index_news_documents([sample_article()], client=client)
     assert count == 1
     client.index.assert_called_once()
-    args, kwargs = client.index.call_args
+    _args, kwargs = client.index.call_args
     assert kwargs["index"] == get_news_index()
     assert kwargs["id"] == "evt1"
     assert kwargs["body"]["title"] == "Apple earnings beat"

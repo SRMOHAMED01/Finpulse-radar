@@ -24,7 +24,7 @@ class FinpulsePipeline:
                 bootstrap = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")
                 self.producer = EventProducer(bootstrap=bootstrap)
                 logger.info("Kafka producer initialized for topic news.raw")
-            except Exception as exc:
+            except (ImportError, RuntimeError, OSError) as exc:
                 logger.warning("Failed to initialize Kafka producer in pipeline: %s", exc)
 
     def process_item(self, item, spider):
@@ -64,7 +64,7 @@ class FinpulsePipeline:
                         "language": item.get("language", "en"),
                     },
                 )
-            except Exception as exc:
+            except (RuntimeError, OSError, ValueError) as exc:
                 logger.error("Error sending item %s to Kafka: %s", event_id, exc)
 
         return item
@@ -73,5 +73,5 @@ class FinpulsePipeline:
         if self.producer:
             try:
                 self.producer.close()
-            except Exception:
-                pass
+            except (RuntimeError, OSError) as exc:
+                logger.warning("Error closing Kafka producer: %s", exc)
