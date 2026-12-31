@@ -13,7 +13,7 @@ def test_pipeline_enriches_and_replays_idempotently(tmp_path):
     published = "2026-10-29T14:00:00Z"
     url = "https://example.test/aapl-news"
     title = "Apple reports record profit growth"
-    body = "Apple announced strong earnings."
+    body = "Apple announced strong earnings of $1.2B, up 5%."
     article = {
         "event_id": make_event_id(url),
         "source": "test",
@@ -41,8 +41,12 @@ def test_pipeline_enriches_and_replays_idempotently(tmp_path):
     assert second_counts == first_counts
     assert gold_path.read_text(encoding="utf-8") == first_output
     result = json.loads(first_output)
+    enriched = json.loads((tmp_path / "lakehouse/silver/news.jsonl").read_text(encoding="utf-8"))
+    assert {entity.get("type") for entity in enriched["entities"]} >= {"currency", "percentage"}
     assert result["ticker"] == "AAPL"
     assert result["returns"]["5m"] == 0.01
+    assert result["returns"]["1h"] is None
+    assert result["returns"]["1d"] is None
     assert result["sentiment"]["label"] == "positive"
     assert "volume_zscore" in result
     assert "volume_anomaly" in result

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -37,13 +38,23 @@ def read_table(layer: str, table: str) -> list[dict[str, Any]]:
 
 
 def _jsonl_prices(ticker: str, start: str | None = None, end: str | None = None) -> list[dict[str, Any]]:
-    candles = [row for row in read_table("silver", "market_prices.jsonl") if row.get("ticker", "").upper() == ticker.upper()]
-    if start:
-        candles = [row for row in candles if str(row.get("ts", "")) >= start]
-    if end:
-        candles = [row for row in candles if str(row.get("ts", "")) <= end]
-    candles.sort(key=lambda row: row.get("ts", ""))
-    return candles
+    start_at = parse_timestamp(start) if start else None
+    end_at = parse_timestamp(end) if end else None
+    candles = []
+    for row in read_table("silver", "market_prices.jsonl"):
+        if row.get("ticker", "").upper() != ticker.upper():
+            continue
+        stamp = parse_timestamp(row["ts"])
+        if (start_at and stamp < start_at) or (end_at and stamp > end_at):
+            continue
+        candles.append((stamp, row))
+    candles.sort(key=lambda candle: candle[0])
+    return [row for _, row in candles]
+
+
+def parse_timestamp(value: str) -> datetime:
+    parsed = datetime.fromisoformat(value)
+    return parsed.replace(tzinfo=UTC) if parsed.tzinfo is None else parsed.astimezone(UTC)
 
 
 def get_prices(ticker: str, start: str | None = None, end: str | None = None) -> list[dict[str, Any]]:
@@ -128,20 +139,27 @@ def get_event(event_id: str) -> dict[str, Any] | None:
     return rows[0] if rows else None
 
 
-def search_news(q: str, ticker: str | None = None, limit: int = 10) -> list[dict[str, Any]]:
-    query = q.strip().casefold()
-    if not query:
-        return []
+def filter_news(
+    ticker: str | None = None, sentiment: str | None = None, q: str | None = None,
+) -> list[dict[str, Any]]:
     articles = get_news()
     if ticker:
-        wanted = ticker.upper()
-        articles = [a for a in articles if wanted in {e["ticker"] for e in a.get("entities", [])}]
-    hits = [
-        article for article in articles
-        if query in f"{article.get('title', '')} {article.get('body', '')}".casefold()
-    ]
-    hits.sort(key=lambda item: item.get("published_at", ""), reverse=True)
-    return hits[:limit]
+        wanted = ticker.strip().upper()
+        articles = [a for a in articles if any(e.get("ticker") == wanted for e in a.get("entities") or [])]
+    if sentiment:
+        wanted = sentiment.strip().lower()
+        articles = [a for a in articles if (a.get("sentiment") or {}).get("label") == wanted]
+    if q and (query := q.strip().casefold()):
+        articles = [
+            article for article in articles
+            if query in f"{article.get('title') or ''} {article.get('body') or ''}".casefold()
+        ]
+    articles.sort(key=lambda item: parse_timestamp(item["published_at"]), reverse=True)
+    return articles
+
+
+def search_news(q: str, ticker: str | None = None, limit: int = 10) -> list[dict[str, Any]]:
+    return filter_news(ticker=ticker, q=q)[:limit] if q.strip() else []
 
 
 def table_stats() -> dict[str, Any]:
@@ -158,9 +176,10 @@ def table_stats() -> dict[str, Any]:
     backend = read_backend()
     if backend == "postgres":
         try:
-            from apps.api.db import fetch_serving_counts
+            from apps.api.db import fetch_market_tickers, fetch_serving_counts
 
             db_counts = fetch_serving_counts()
+            tickers = fetch_market_tickers()
             for key in ("silver_news", "silver_market", "gold_correlations"):
                 if key in db_counts:
                     tables[key] = db_counts[key]
@@ -172,6 +191,10 @@ def table_stats() -> dict[str, Any]:
         "lakehouse_path": str(lakehouse_root()),
         "tables": tables,
         "tickers": tickers,
+        "event_tickers": sorted({
+            entity["ticker"] for article in news for entity in article.get("entities") or []
+            if entity.get("ticker")
+        }),
         "warning": "Temporal association is not evidence of causation.",
     }
 

@@ -3,6 +3,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from apps.api.repository import table_stats
 from apps.api.routers import events, prices, search
@@ -16,6 +17,7 @@ app.include_router(prices.router)
 app.include_router(search.router)
 
 DASHBOARD_PATH = Path(__file__).resolve().parent.parent / "dashboard" / "index.html"
+app.mount("/dashboard/assets", StaticFiles(directory=DASHBOARD_PATH.parent / "assets"), name="dashboard-assets")
 
 
 @app.get("/health")

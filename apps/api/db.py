@@ -372,3 +372,7 @@ def fetch_serving_counts() -> dict[str, int]:
     if gold:
         counts["gold_correlations"] = int(gold[0].get("n", 0) or 0)
     return counts
+
+
+def fetch_market_tickers() -> list[str]:
+    return [row["ticker"] for row in query("SELECT DISTINCT ticker FROM market_prices ORDER BY ticker")]

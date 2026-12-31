@@ -126,7 +126,9 @@ def run_pipeline(data_root: str | Path = "data") -> dict[str, int]:
         published = _parse_utc(article["published_at"])
         sentiment = float(article["sentiment"]["score"])
         for entity in article["entities"]:
-            ticker = entity["ticker"]
+            ticker = entity.get("ticker")
+            if not ticker:
+                continue
             ticker_prices = [price for price in normalized_market if price["ticker"] == ticker]
             returns: dict[str, float | None] = {}
             for label, horizon in WINDOWS.items():

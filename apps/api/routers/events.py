@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException, Query
 
-from apps.api.repository import get_correlations, get_news
+from apps.api.repository import filter_news, get_correlations
 from apps.api.repository import get_event as get_event_record
 
 router = APIRouter(prefix="/events", tags=["events"])
@@ -12,21 +12,17 @@ def list_events(
     sentiment: str | None = None,
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
+    q: str | None = Query(default=None, min_length=1),
 ):
-    articles = get_news()
-    correlations = get_correlations()
+    articles = filter_news(ticker=ticker, sentiment=sentiment, q=q)
+    page = articles[offset:offset + limit]
+    event_ids = {article["event_id"] for article in page}
     by_event: dict[str, list[dict]] = {}
-    for correlation in correlations:
-        by_event.setdefault(correlation["event_id"], []).append(correlation)
-    if ticker:
-        ticker = ticker.upper()
-        articles = [a for a in articles if ticker in {e["ticker"] for e in a.get("entities", [])}]
-    if sentiment:
-        sentiment = sentiment.lower()
-        articles = [a for a in articles if a.get("sentiment", {}).get("label") == sentiment]
-    articles.sort(key=lambda item: item.get("published_at", ""), reverse=True)
+    for correlation in get_correlations() if page else []:
+        if correlation["event_id"] in event_ids:
+            by_event.setdefault(correlation["event_id"], []).append(correlation)
     total = len(articles)
-    items = [{**article, "correlations": by_event.get(article["event_id"], [])} for article in articles[offset:offset + limit]]
+    items = [{**article, "correlations": by_event.get(article["event_id"], [])} for article in page]
     return {"warning": "Temporal association is not evidence of causation.", "items": items, "total": total, "limit": limit, "offset": offset}
 
 

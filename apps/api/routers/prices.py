@@ -1,10 +1,10 @@
-from datetime import UTC, datetime
+from datetime import datetime
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from apps.api.repository import get_prices as get_prices_from_repo
-from apps.api.repository import ingest_price
+from apps.api.repository import ingest_price, parse_timestamp
 
 router = APIRouter(prefix="/prices", tags=["prices"])
 
@@ -45,11 +45,6 @@ class PriceIngestRequest(BaseModel):
         return self
 
 
-def _parse_timestamp(value: str) -> datetime:
-    parsed = datetime.fromisoformat(value)
-    return parsed.replace(tzinfo=UTC) if parsed.tzinfo is None else parsed
-
-
 @router.post("", status_code=201)
 def create_price(record: PriceIngestRequest):
     row = record.model_dump()
@@ -60,12 +55,15 @@ def create_price(record: PriceIngestRequest):
 @router.get("/{ticker}")
 def get_prices(ticker: str, start: str | None = None, end: str | None = None):
     try:
-        start_dt = _parse_timestamp(start) if start else None
-        end_dt = _parse_timestamp(end) if end else None
+        start_dt = parse_timestamp(start) if start else None
+        end_dt = parse_timestamp(end) if end else None
     except ValueError as exc:
         raise HTTPException(status_code=422, detail="start/end must be ISO 8601 timestamps") from exc
     if start_dt and end_dt and start_dt > end_dt:
         raise HTTPException(status_code=422, detail="start must not be later than end")
-    candles = get_prices_from_repo(ticker, start=start, end=end)
-    candles.sort(key=lambda row: str(row.get("ts", "")))
+    candles = get_prices_from_repo(
+        ticker,
+        start=start_dt.isoformat() if start_dt else None,
+        end=end_dt.isoformat() if end_dt else None,
+    )
     return {"ticker": ticker.upper(), "start": start, "end": end, "candles": candles}
